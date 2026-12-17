@@ -177,7 +177,7 @@ class ReceiptPdfService
         // Header Branding
         $lines[] = ['text' => strtoupper($storeName), 'bold' => true, 'size' => 12.5, 'align' => 'center'];
         if (($tpl['show_tagline'] ?? 1)) {
-            $lines[] = ['text' => 'Pure Herbal Formulations & D2C Catalog', 'bold' => false, 'size' => 7.5, 'align' => 'center'];
+            $lines[] = ['text' => 'Official ProBird Sports Invoice & Receipt', 'bold' => false, 'size' => 7.5, 'align' => 'center'];
         }
         if (($tpl['show_address'] ?? 1)) {
             $lines[] = ['text' => 'Main Rd, Rajahmundry, AP - 533101', 'bold' => false, 'size' => 7.5, 'align' => 'center'];

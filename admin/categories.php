@@ -692,21 +692,9 @@ $endNum = min($page * $perPage, $totalCategories);
                         </div>
                     </div>
 
-                    <!-- Preset images quick select -->
-                    <div style="margin-bottom: 18px; background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 10px 12px;">
-                        <span style="font-size: 11.5px; font-weight: 600; color: #D4D4D8; display: block; margin-bottom: 6px;">Quick Presets:</span>
-                        <div style="display: flex; gap: 8px; align-items: center; overflow-x: auto;">
-                            <img src="../assets/images/beetroot.png" alt="Beetroot" title="Beetroot Bowl" style="width: 32px; height: 32px; object-fit: contain; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; background: #0A0A0D;" onclick="window.NutronyxCategory.selectPresetImage('assets/images/beetroot.png')">
-                            <img src="../assets/images/ginger.png" alt="Ginger" title="Raw Ginger Powder" style="width: 32px; height: 32px; object-fit: contain; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; background: #0A0A0D;" onclick="window.NutronyxCategory.selectPresetImage('assets/images/ginger.png')">
-                            <img src="../assets/images/amla.png" alt="Amla" title="Fruit Amla" style="width: 32px; height: 32px; object-fit: contain; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; background: #0A0A0D;" onclick="window.NutronyxCategory.selectPresetImage('assets/images/amla.png')">
-                            <img src="../assets/images/carrot.png" alt="Carrot" title="Vegetable Carrots" style="width: 32px; height: 32px; object-fit: contain; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; background: #0A0A0D;" onclick="window.NutronyxCategory.selectPresetImage('assets/images/carrot.png')">
-                            <img src="../assets/images/about-story-mortar.jpg" alt="Mortar" title="Mortar Bowl" style="width: 32px; height: 32px; object-fit: cover; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; background: #0A0A0D;" onclick="window.NutronyxCategory.selectPresetImage('assets/images/about-story-mortar.jpg')">
-                        </div>
-                    </div>
-
                     <div class="form-group" style="margin-bottom: 14px;">
                         <label class="form-label" style="font-weight: 600;">Description</label>
-                        <textarea name="description" id="categoryDescription" rows="2" class="form-control" placeholder="Nutritious daily health blends..."></textarea>
+                        <textarea name="description" id="categoryDescription" rows="2" class="form-control" placeholder="Brief description of this category..."></textarea>
                     </div>
 
                     <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 14px;">
@@ -722,7 +710,7 @@ $endNum = min($page * $perPage, $totalCategories);
 
                     <div class="form-group">
                         <label class="form-label" style="font-weight: 600;">Subcategories (Comma separated)</label>
-                        <input type="text" name="subcategories" id="categorySubcategories" class="form-control" placeholder="Daily Powders, Cellular Nutrition, Superfood Extracts">
+                        <input type="text" name="subcategories" id="categorySubcategories" class="form-control" placeholder="e.g. Match Gear, Training Kits, Accessories">
                         <small style="color: #A1A1AA; font-size: 12px; margin-top: 4px; display: block;">These appear as secondary filter options and variant classifications.</small>
                     </div>
                 </div>

@@ -736,14 +736,14 @@
         },
 
         aiWriteCopy: function() {
-            const title = document.getElementById('productTitle').value.trim() || 'Botanical Formula';
-            window.NutronyxToast.info(`Generating intelligent copywriting for "${title}" (-20 credits)...`);
+            const title = document.getElementById('productTitle').value.trim() || 'Sports Equipment';
+            window.NutronyxToast.info(`Generating copywriting for "${title}"...`);
             setTimeout(() => {
                 const shortDesc = document.getElementById('productShortDesc');
                 const fullDesc = document.getElementById('productFullDesc');
-                if (shortDesc) shortDesc.value = `Artisanal single-origin ${title} crafted for peak wellness and everyday vitality with premium natural ingredients.`;
-                if (fullDesc) fullDesc.value = `Experience the therapeutic potency of our signature ${title}. Carefully formulated from pure, sustainably sourced ingredients, each batch delivers exceptional balance, smooth flavor, and verifiable purity. Ideal for discerning wellness connoisseurs seeking clean nutrition.`;
-                window.NutronyxToast.success('Short and Full descriptions drafted with AI!');
+                if (shortDesc) shortDesc.value = `Pro-grade ${title} engineered for match performance, durability, and consistent play.`;
+                if (fullDesc) fullDesc.value = `Built for athletes, clubs, and academies, this ${title} delivers reliable match-level performance, durable construction, and consistent quality across training and competitive play.`;
+                window.NutronyxToast.success('Short and Full descriptions drafted!');
             }, 800);
         },
 
@@ -752,8 +752,8 @@
             setTimeout(() => {
                 const tags = document.getElementById('productTags');
                 const collections = document.getElementById('productCollections');
-                const title = document.getElementById('productTitle').value.trim() || 'wellness';
-                if (tags) tags.value = `${title.toLowerCase()}, artisanal, premium, natural, bestsellers`;
+                const title = document.getElementById('productTitle').value.trim() || 'sports';
+                if (tags) tags.value = `${title.toLowerCase()}, pro-grade, match-ready, durable, bestsellers`;
                 if (collections) collections.value = 'Signature Series 2026, Best Sellers, New Arrivals';
                 window.NutronyxToast.success('Tags, collections, and SEO metadata auto-filled!');
             }, 900);

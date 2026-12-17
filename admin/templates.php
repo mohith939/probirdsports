@@ -1076,7 +1076,7 @@ $receiptPresets = [
                                     <tbody>
                                         <tr>
                                             <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;">1</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11);"><strong>ABC+ Health Blend (500 g)</strong></td>
+                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11);"><strong>English Willow Cricket Bat</strong></td>
                                             <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center; font-family: monospace;">2106</td>
                                             <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;">2</td>
                                             <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: right;">₹749</td>
@@ -1084,7 +1084,7 @@ $receiptPresets = [
                                         </tr>
                                         <tr>
                                             <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;">2</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11);"><strong>Moringa Powder (200 g)</strong></td>
+                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11);"><strong>Match Football (Size 5)</strong></td>
                                             <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center; font-family: monospace;">2106</td>
                                             <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;">1</td>
                                             <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: right;">₹299</td>
@@ -1117,7 +1117,7 @@ $receiptPresets = [
                                 <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid rgba(229, 9, 25, 0.36); padding-bottom: 12px; margin-bottom: 14px;">
                                     <div>
                                         <div style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 24px; font-weight: 700; color: #FF5C6A; letter-spacing: 0.5px;">
-                                            <?= htmlspecialchars(!empty($invTpl['brand_name']) ? $invTpl['brand_name'] : 'ProBird Sports Botanicals') ?>
+                                            <?= htmlspecialchars(!empty($invTpl['brand_name']) ? $invTpl['brand_name'] : 'ProBird Sports') ?>
                                         </div>
                                         <div style="font-size: 9.5px; color: #FF5C6A; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-style: italic;">
                                             <?= htmlspecialchars($invTpl['company_name']) ?>
@@ -1151,7 +1151,7 @@ $receiptPresets = [
                                     <thead>
                                         <tr style="border-top: 1.5px solid #E50919; border-bottom: 1.5px solid #E50919; color: #FF5C6A; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 12px;">
                                             <th style="padding: 5px 6px; text-align: left;">#</th>
-                                            <th style="padding: 5px 6px; text-align: left;">Botanical Selection</th>
+                                            <th style="padding: 5px 6px; text-align: left;">Item Description</th>
                                             <th style="padding: 5px 6px; text-align: center;">Qty</th>
                                             <th style="padding: 5px 6px; text-align: right;">Rate</th>
                                             <th style="padding: 5px 6px; text-align: right;">Total</th>
@@ -1160,14 +1160,14 @@ $receiptPresets = [
                                     <tbody>
                                         <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
                                             <td style="padding: 6px;">1</td>
-                                            <td style="padding: 6px;"><strong>ABC+ Health Blend (500 g)</strong></td>
+                                            <td style="padding: 6px;"><strong>English Willow Cricket Bat</strong></td>
                                             <td style="padding: 6px; text-align: center;">2</td>
                                             <td style="padding: 6px; text-align: right;">₹749.00</td>
                                             <td style="padding: 6px; text-align: right; font-weight: 700; color: #FF5C6A;">₹1,498.00</td>
                                         </tr>
                                         <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
                                             <td style="padding: 6px;">2</td>
-                                            <td style="padding: 6px;"><strong>Moringa Powder (200 g)</strong></td>
+                                            <td style="padding: 6px;"><strong>Match Football (Size 5)</strong></td>
                                             <td style="padding: 6px; text-align: center;">1</td>
                                             <td style="padding: 6px; text-align: right;">₹299.00</td>
                                             <td style="padding: 6px; text-align: right; font-weight: 700; color: #FF5C6A;">₹299.00</td>
@@ -1187,7 +1187,7 @@ $receiptPresets = [
 
                                 <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(229, 9, 25, 0.36); padding-top: 8px;">
                                     <div style="font-size: 9.5px; color: #FF5C6A; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-style: italic;">
-                                        Thank you for choosing ProBird Sports &mdash; Pure Botanical Quality.
+                                        Thank you for choosing ProBird Sports &mdash; Play Strong. Fly High.
                                     </div>
                                     <div style="text-align: right; width: 140px;">
                                         <?php if (!empty($signatureUrl)): ?>
@@ -1242,14 +1242,14 @@ $receiptPresets = [
                                     <tbody>
                                         <tr style="border-bottom: 1px solid #141418;">
                                             <td style="padding: 6px 0; color: #A1A1AA;">1</td>
-                                            <td style="padding: 6px 0;"><strong style="color: #FFFFFF;">ABC+ Health Blend (500 g)</strong></td>
+                                            <td style="padding: 6px 0;"><strong style="color: #FFFFFF;">English Willow Cricket Bat</strong></td>
                                             <td style="padding: 6px 0; text-align: center;">2</td>
                                             <td style="padding: 6px 0; text-align: right;">₹749.00</td>
                                             <td style="padding: 6px 0; text-align: right; font-weight: 600; color: #FFFFFF;">₹1,498.00</td>
                                         </tr>
                                         <tr style="border-bottom: 1px solid #141418;">
                                             <td style="padding: 6px 0; color: #A1A1AA;">2</td>
-                                            <td style="padding: 6px 0;"><strong style="color: #FFFFFF;">Moringa Powder (200 g)</strong></td>
+                                            <td style="padding: 6px 0;"><strong style="color: #FFFFFF;">Match Football (Size 5)</strong></td>
                                             <td style="padding: 6px 0; text-align: center;">1</td>
                                             <td style="padding: 6px 0; text-align: right;">₹299.00</td>
                                             <td style="padding: 6px 0; text-align: right; font-weight: 600; color: #FFFFFF;">₹299.00</td>
@@ -1326,14 +1326,14 @@ $receiptPresets = [
                                     <tbody>
                                         <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
                                             <td style="padding: 6px;">1</td>
-                                            <td style="padding: 6px; font-weight: 600; color: #FFFFFF;">ABC+ Health Blend (500 g)</td>
+                                            <td style="padding: 6px; font-weight: 600; color: #FFFFFF;">English Willow Cricket Bat</td>
                                             <td style="padding: 6px; text-align: center;">2</td>
                                             <td style="padding: 6px; text-align: right;">₹749.00</td>
                                             <td style="padding: 6px; text-align: right; font-weight: 600;">₹1,498.00</td>
                                         </tr>
                                         <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
                                             <td style="padding: 6px;">2</td>
-                                            <td style="padding: 6px; font-weight: 600; color: #FFFFFF;">Moringa Powder (200 g)</td>
+                                            <td style="padding: 6px; font-weight: 600; color: #FFFFFF;">Match Football (Size 5)</td>
                                             <td style="padding: 6px; text-align: center;">1</td>
                                             <td style="padding: 6px; text-align: right;">₹299.00</td>
                                             <td style="padding: 6px; text-align: right; font-weight: 600;">₹299.00</td>
@@ -1412,8 +1412,8 @@ $receiptPresets = [
                                         <div style="font-size: 5px; color: #A1A1AA;">RECEIPT SLIP</div>
                                         <div style="border-top: 0.5px dashed #A1A1AA; margin: 3px 0;"></div>
                                         <div style="font-size: 5px; text-align: left;">
-                                            <div>ABC+ Powder ... ₹1498</div>
-                                            <div>Moringa ... ₹299</div>
+                                            <div>Cricket Bat ... ₹1498</div>
+                                            <div>Match Football ... ₹299</div>
                                         </div>
                                         <div style="border-top: 0.5px dashed #A1A1AA; margin: 3px 0;"></div>
                                         <div style="font-weight: 800; font-size: 6.5px; color: #FFFFFF;">TOTAL ₹1,886</div>
@@ -1485,7 +1485,7 @@ $receiptPresets = [
                                 <div style="border-top: 1px dashed #000; margin: 6px 0;"></div>
                                 <div style="font-size: 9.5px; text-align: left; font-family: monospace;">
                                     <div style="display: flex; justify-content: space-between;"><span>2x ABC+ Blend</span><span>₹1,498</span></div>
-                                    <div style="display: flex; justify-content: space-between;"><span>1x Moringa 200g</span><span>₹299</span></div>
+                                    <div style="display: flex; justify-content: space-between;"><span>1x Match Football</span><span>₹299</span></div>
                                 </div>
                                 <div style="border-top: 1px dashed #000; margin: 6px 0;"></div>
                                 <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 11.5px; font-family: monospace;">
@@ -1497,7 +1497,7 @@ $receiptPresets = [
 
                             <?php elseif ($activeReceiptTheme === 'thermal_compact'): ?>
                                 <!-- Compact Counter Slip Preview -->
-                                <div style="font-weight: 800; font-size: 15px; color: #FF5C6A;">PROBIRD SPORTS BOTANICALS</div>
+                                <div style="font-weight: 800; font-size: 15px; color: #FF5C6A;">PROBIRD SPORTS</div>
                                 <div style="font-size: 10px; color: #A1A1AA;"><?= htmlspecialchars($recTpl['company_address']) ?></div>
                                 <?php if ($hasGst && !empty($recTpl['tax_id'])): ?>
                                     <div style="font-size: 9.5px; font-weight: 700; color: #FF5C6A; margin-top: 1px;"><?= htmlspecialchars($recTpl['tax_id']) ?></div>
@@ -1514,8 +1514,8 @@ $receiptPresets = [
                                         <th style="text-align: center; width: 30px;">Qty</th>
                                         <th style="text-align: right; width: 55px;">Amt</th>
                                     </tr>
-                                    <tr><td style="text-align: left; padding: 3px 0;">ABC+ Health Blend</td><td style="text-align: center;">2</td><td style="text-align: right;">1,498.00</td></tr>
-                                    <tr><td style="text-align: left; padding: 3px 0;">Moringa Powder 200g</td><td style="text-align: center;">1</td><td style="text-align: right;">299.00</td></tr>
+                                    <tr><td style="text-align: left; padding: 3px 0;">English Willow Cricket Bat</td><td style="text-align: center;">2</td><td style="text-align: right;">1,498.00</td></tr>
+                                    <tr><td style="text-align: left; padding: 3px 0;">Match Football (Size 5)</td><td style="text-align: center;">1</td><td style="text-align: right;">299.00</td></tr>
                                 </table>
                                 <div style="border-top: 1px solid #111; padding-top: 4px; display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; color: #FF5C6A;">
                                     <span>Total:</span><span><?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?></span>
@@ -1524,7 +1524,7 @@ $receiptPresets = [
 
                             <?php elseif ($activeReceiptTheme === 'thermal_standard'): ?>
                                 <!-- Standard Fulfillment Slip Preview -->
-                                <div style="font-weight: 800; font-size: 16px; color: #FF5C6A; letter-spacing: -0.5px;">PROBIRD SPORTS BOTANICALS</div>
+                                <div style="font-weight: 800; font-size: 16px; color: #FF5C6A; letter-spacing: -0.5px;">PROBIRD SPORTS</div>
                                 <div style="font-size: 10.5px; color: #D4D4D8;"><?= htmlspecialchars($recTpl['company_address']) ?></div>
                                 <?php if ($hasGst && !empty($recTpl['tax_id'])): ?>
                                     <div style="font-size: 10px; font-weight: 700; color: #FF5C6A; margin-top: 2px;"><?= htmlspecialchars($recTpl['tax_id']) ?></div>
@@ -1539,7 +1539,7 @@ $receiptPresets = [
                                         <th style="text-align: center; width: 30px;">Qty</th>
                                         <th style="text-align: right; width: 60px;">Amount</th>
                                     </tr>
-                                    <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);"><td style="text-align: left; padding: 5px 6px;">ABC+ Health Blend</td><td style="text-align: center;">2</td><td style="text-align: right; font-weight: 700; color: #FF5C6A;">₹1,498.00</td></tr>
+                                    <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);"><td style="text-align: left; padding: 5px 6px;">English Willow Cricket Bat</td><td style="text-align: center;">2</td><td style="text-align: right; font-weight: 700; color: #FF5C6A;">₹1,498.00</td></tr>
                                     <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);"><td style="text-align: left; padding: 5px 6px;">Moringa Powder 200g</td><td style="text-align: center;">1</td><td style="text-align: right; font-weight: 700; color: #FF5C6A;">₹299.00</td></tr>
                                 </table>
                                 <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 13px; color: #FF5C6A; border-top: 1.5px solid #E50919; padding-top: 6px; margin-top: 6px;">
