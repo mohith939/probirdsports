@@ -83,6 +83,11 @@ foreach ($products as $p) {
                             <span id="pbsSummaryTotal">&#8377;0</span>
                         </div>
 
+                        <div id="pbsSavedCouponNotice" style="display: none; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; padding: 9px 12px; background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.3); border-radius: 8px; font-size: 12.5px; color: #4ade80;">
+                            <span>Offer <strong id="pbsSavedCouponCode" style="font-family: monospace;"></strong> unlocked for checkout</span>
+                            <button type="button" id="pbsClearSavedCouponBtn" style="background: none; border: none; color: #a1a1aa; font-size: 11px; text-decoration: underline; cursor: pointer;">Remove</button>
+                        </div>
+
                         <button type="button" id="pbsCartCheckoutBtn" class="pbs-cart-summary__cta">
                             <span>Proceed to Checkout &rarr;</span>
                         </button>
@@ -245,6 +250,27 @@ foreach ($products as $p) {
         }
 
         renderCart();
+
+        (function () {
+            try {
+                const qp = new URLSearchParams(window.location.search).get('coupon');
+                let code = qp ? qp.trim().toUpperCase() : (window.localStorage.getItem('pbs_shared_coupon') || '').trim().toUpperCase();
+                if (qp && code) window.localStorage.setItem('pbs_shared_coupon', code);
+                const box = document.getElementById('pbsSavedCouponNotice');
+                const codeSpan = document.getElementById('pbsSavedCouponCode');
+                const clearCpnBtn = document.getElementById('pbsClearSavedCouponBtn');
+                if (code && box && codeSpan) {
+                    codeSpan.textContent = code;
+                    box.style.display = 'flex';
+                }
+                if (clearCpnBtn) {
+                    clearCpnBtn.addEventListener('click', function () {
+                        window.localStorage.removeItem('pbs_shared_coupon');
+                        if (box) box.style.display = 'none';
+                    });
+                }
+            } catch (e) {}
+        })();
     })();
     </script>
 

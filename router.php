@@ -23,6 +23,13 @@ if (preg_match('#^/product/([^/]+)/?$#', $decodedUri, $m)) {
     return true;
 }
 
+// Shareable coupon route: /coupon/<CODE>
+if (preg_match('#^/coupon/([^/]+)/?$#', $decodedUri, $m)) {
+    $_GET['code'] = $m[1];
+    require __DIR__ . '/apply-coupon.php';
+    return true;
+}
+
 // Root home route
 if ($decodedUri === '/' || $decodedUri === '/index' || $decodedUri === '/index.php') {
     require __DIR__ . '/index.php';

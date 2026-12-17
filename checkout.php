@@ -29,6 +29,14 @@ if ($defaultShipRupees <= 0) {
     $defaultShipRupees = 149;
 }
 
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+$preloadedCoupon = strtoupper(trim((string)($_GET['coupon'] ?? $_SESSION['pbs_shared_coupon'] ?? '')));
+if ($preloadedCoupon !== '') {
+    $_SESSION['pbs_shared_coupon'] = $preloadedCoupon;
+}
+
 $cashfreeReady = (!empty($cfConfig['app_id']) && !empty($cfConfig['secret_key']));
 
 /**
@@ -206,22 +214,20 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
 
             if ($appliedCoupon) {
                 try {
-                    $db = Database::getConnection();
-                    $db->prepare("
-                        UPDATE promotions
-                        SET usage_count = COALESCE(usage_count, 0) + 1,
-                            discount_given_amount = COALESCE(discount_given_amount, 0) + :disc,
-                            revenue_generated_amount = COALESCE(revenue_generated_amount, 0) + :rev
-                        WHERE id = :pid
-                    ")->execute([
-                        ':disc' => $discountRupees * 100,
-                        ':rev'  => $grandTotalRupees * 100,
-                        ':pid'  => $appliedCoupon['promotion_id'],
-                    ]);
+                    PromotionService::recordRedemption(
+                        (string)$appliedCoupon['code'],
+                        (string)$created['id'],
+                        (int)($discountRupees * 100),
+                        (int)($grandTotalRupees * 100),
+                        null,
+                        $name,
+                        $phone
+                    );
                 } catch (\Throwable $e) {
                     // Non-fatal
                 }
             }
+            unset($_SESSION['pbs_shared_coupon']);
 
             $cfSessionId = null;
             if ($payMethod !== 'COD' && $cashfreeReady && $grandTotalRupees > 0) {
@@ -845,6 +851,7 @@ $activePage = 'shop';
             appliedCoupon = '';
             discountRupees = 0;
             freeShippingCoupon = false;
+            try { localStorage.removeItem('pbs_shared_coupon'); } catch (e) {}
             const inp = document.getElementById('chkCouponInp');
             const msgEl = document.getElementById('chkCouponMsg');
             if (inp) inp.value = '';
@@ -852,6 +859,20 @@ $activePage = 'shop';
             syncCouponUiState();
             renderTotals();
         };
+
+        // Auto-apply shareable coupon from ?coupon= link or saved browser storage
+        (function () {
+            try {
+                const qp = new URLSearchParams(window.location.search).get('coupon');
+                const phpPre = <?= json_encode($preloadedCoupon ?? '') ?>;
+                const saved = qp || phpPre || localStorage.getItem('pbs_shared_coupon') || '';
+                const clean = String(saved).trim().toUpperCase();
+                if (clean) {
+                    localStorage.setItem('pbs_shared_coupon', clean);
+                    setTimeout(() => { window.applyCouponCode(clean); }, 50);
+                }
+            } catch (e) {}
+        })();
 
         window.applyCouponCode = function (forcedCode) {
             const inp = document.getElementById('chkCouponInp');
@@ -927,6 +948,7 @@ $activePage = 'shop';
 
                 localStorage.removeItem(ITEMS_KEY);
                 localStorage.setItem(COUNT_KEY, '0');
+                localStorage.removeItem('pbs_shared_coupon');
                 const navBadge = document.getElementById('pbsNavCartCount');
                 if (navBadge) navBadge.textContent = '0';
 

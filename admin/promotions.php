@@ -33,24 +33,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     // 1. Create Coupon
     if ($action === 'create_coupon') {
+        $codeVal = strtoupper(preg_replace('/[^A-Za-z0-9_-]/', '', trim((string)($_POST['code'] ?? ''))) ?? '');
+        if ($codeVal === '') {
+            $_SESSION['admin_error'] = 'Coupon code cannot be empty.';
+            header('Location: promotions.php?tab=coupons');
+            exit;
+        }
         try {
             $id = PromotionService::createPromotion([
-                'code' => trim($_POST['code']),
-                'name' => trim($_POST['name'] ?? ''),
-                'campaign_name' => trim($_POST['campaign_name'] ?? 'General Promotion'),
-                'description' => trim($_POST['description'] ?? ''),
+                'code' => $codeVal,
+                'name' => trim((string)($_POST['name'] ?? '')),
+                'campaign_name' => trim((string)($_POST['campaign_name'] ?? 'General Storewide Promotion')),
+                'description' => trim((string)($_POST['description'] ?? '')),
                 'discount_type' => $_POST['discount_type'] ?? 'PERCENTAGE',
                 'discount_value' => (int)($_POST['discount_value'] ?? 0),
+                'max_discount_rupees' => (int)($_POST['max_discount_rupees'] ?? 0),
                 'minimum_order_rupees' => (int)($_POST['minimum_order_rupees'] ?? 0),
-                'usage_limit' => (int)($_POST['usage_limit'] ?? 500),
+                'usage_limit' => (int)($_POST['usage_limit'] ?? 0),
                 'per_customer_limit' => (int)($_POST['per_customer_limit'] ?? 1),
                 'status' => $_POST['status'] ?? 'ACTIVE',
                 'show_in_cart' => (int)($_POST['show_in_cart'] ?? 1),
                 'expires_at' => !empty($_POST['expires_at']) ? $_POST['expires_at'] : null
             ]);
-            $_SESSION['admin_notice'] = "Coupon '" . strtoupper(trim($_POST['code'])) . "' created successfully.";
+            $_SESSION['admin_notice'] = "Coupon '{$codeVal}' published successfully.";
         } catch (\Throwable $e) {
-            $_SESSION['admin_error'] = 'Error creating coupon: ' . $e->getMessage();
+            $msg = str_contains($e->getMessage(), 'UNIQUE') ? "Coupon code '{$codeVal}' already exists." : $e->getMessage();
+            $_SESSION['admin_error'] = 'Error creating coupon: ' . $msg;
         }
         header('Location: promotions.php?tab=coupons');
         exit;
@@ -59,17 +67,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     // 2. Edit Coupon
     if ($action === 'update_coupon') {
         $id = $_POST['id'] ?? '';
+        $codeVal = strtoupper(preg_replace('/[^A-Za-z0-9_-]/', '', trim((string)($_POST['code'] ?? ''))) ?? '');
         if ($id) {
             try {
                 PromotionService::updatePromotion($id, [
-                    'code' => trim($_POST['code']),
-                    'name' => trim($_POST['name'] ?? ''),
-                    'campaign_name' => trim($_POST['campaign_name'] ?? 'General Promotion'),
-                    'description' => trim($_POST['description'] ?? ''),
+                    'code' => $codeVal,
+                    'name' => trim((string)($_POST['name'] ?? '')),
+                    'campaign_name' => trim((string)($_POST['campaign_name'] ?? 'General Storewide Promotion')),
+                    'description' => trim((string)($_POST['description'] ?? '')),
                     'discount_type' => $_POST['discount_type'] ?? 'PERCENTAGE',
                     'discount_value' => (int)($_POST['discount_value'] ?? 0),
+                    'max_discount_rupees' => (int)($_POST['max_discount_rupees'] ?? 0),
                     'minimum_order_rupees' => (int)($_POST['minimum_order_rupees'] ?? 0),
-                    'usage_limit' => (int)($_POST['usage_limit'] ?? 500),
+                    'usage_limit' => (int)($_POST['usage_limit'] ?? 0),
                     'per_customer_limit' => (int)($_POST['per_customer_limit'] ?? 1),
                     'status' => $_POST['status'] ?? 'ACTIVE',
                     'show_in_cart' => (int)($_POST['show_in_cart'] ?? 1),
@@ -77,7 +87,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
                 $_SESSION['admin_notice'] = "Coupon updated successfully.";
             } catch (\Throwable $e) {
-                $_SESSION['admin_error'] = 'Error updating coupon: ' . $e->getMessage();
+                $msg = str_contains($e->getMessage(), 'UNIQUE') ? "Coupon code '{$codeVal}' is already used by another coupon." : $e->getMessage();
+                $_SESSION['admin_error'] = 'Error updating coupon: ' . $msg;
             }
         }
         header('Location: promotions.php?tab=coupons');
@@ -130,6 +141,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         header('Location: promotions.php?tab=coupons');
         exit;
     }
+
+    // 7. Bulk Enable / Disable
+    if ($action === 'bulk_toggle') {
+        $ids = array_filter(explode(',', (string)($_POST['ids'] ?? '')));
+        $active = (int)($_POST['active'] ?? 1);
+        $count = PromotionService::bulkToggle($ids, $active);
+        $_SESSION['admin_notice'] = "{$count} coupon(s) marked " . ($active ? 'Active' : 'Inactive') . ".";
+        header('Location: promotions.php?tab=coupons');
+        exit;
+    }
+
+    // 8. Bulk Delete
+    if ($action === 'bulk_delete') {
+        $ids = array_filter(explode(',', (string)($_POST['ids'] ?? '')));
+        $count = PromotionService::bulkDelete($ids);
+        $_SESSION['admin_notice'] = "{$count} coupon(s) deleted.";
+        header('Location: promotions.php?tab=coupons');
+        exit;
+    }
 }
 
 // Direct URL Toggle for backward compatibility
@@ -163,14 +193,14 @@ if (!empty($_GET['selected_id'])) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261209_pb">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261217_pb3">
     <style>
         :root {
             --brand-forest: #E50919;
-            --brand-forest-dark: #0F3A1F;
+            --brand-forest-dark: #C90817;
             --brand-forest-light: rgba(229, 9, 25, 0.14);
             --border-light: rgba(255, 255, 255, 0.11);
-            --border-card: #EAE6DF;
+            --border-card: rgba(255, 255, 255, 0.11);
             --text-dark: #FFFFFF;
             --text-muted: #A1A1AA;
             --bg-page: #08080A;
@@ -301,7 +331,7 @@ if (!empty($_GET['selected_id'])) {
 
         .kpi-metric-card {
             background: #0A0A0D;
-            border: 1px solid #EAE6DF;
+            border: 1px solid rgba(255, 255, 255, 0.11);
             border-radius: 14px;
             padding: 18px 20px;
             box-shadow: 0 1px 3px rgba(0,0,0,0.02);
@@ -396,14 +426,107 @@ if (!empty($_GET['selected_id'])) {
         .coupons-table-card {
             background: #0A0A0D;
             border: 1px solid rgba(255, 255, 255, 0.11);
-            border-radius: 14px;
-            padding: 22px 24px;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28);
             overflow: visible;
         }
 
-        .coupon-overview-card {
-            display: none !important;
+        .promo-quick-tabs {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .promo-quick-tab {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: #141418;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            color: #A1A1AA;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .promo-quick-tab:hover {
+            color: #FFFFFF;
+            border-color: rgba(255, 255, 255, 0.25);
+        }
+        .promo-quick-tab.active {
+            background: rgba(229, 9, 25, 0.16);
+            border-color: rgba(229, 9, 25, 0.45);
+            color: #FF5C6A;
+        }
+        .promo-quick-count {
+            background: rgba(255, 255, 255, 0.08);
+            color: inherit;
+            border-radius: 999px;
+            padding: 1px 6px;
+            font-size: 10.5px;
+            font-weight: 700;
+        }
+
+        .btn-share-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: rgba(229, 9, 25, 0.12);
+            border: 1px solid rgba(229, 9, 25, 0.34);
+            color: #FF5C6A;
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+        .btn-share-pill:hover {
+            background: #E50919;
+            border-color: #E50919;
+            color: #FFFFFF;
+        }
+
+        .bulk-dropdown-menu {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: 40px;
+            background: #141418;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 10px;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65);
+            width: 185px;
+            z-index: 40;
+            padding: 5px;
+        }
+        .bulk-dropdown-item {
+            display: block;
+            padding: 8px 11px;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #D4D4D8;
+            text-decoration: none;
+            border-radius: 6px;
+        }
+        .bulk-dropdown-item:hover {
+            background: rgba(255, 255, 255, 0.08);
+            color: #FFFFFF;
+        }
+
+        .coupons-empty-state {
+            display: none;
+            padding: 36px 20px;
+            text-align: center;
+            border: 1px dashed rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            background: #08080A;
+            margin-top: 12px;
         }
 
         .table-card-header {
@@ -550,16 +673,20 @@ if (!empty($_GET['selected_id'])) {
             gap: 4px;
         }
         .badge-discount-fixed {
-            background: #FFEDD5;
-            color: #C2410C;
+            background: rgba(245, 158, 11, 0.16);
+            color: #FBBF24;
+            border: 1px solid rgba(245, 158, 11, 0.30);
             font-weight: 700;
             font-size: 12px;
             padding: 3px 8px;
             border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
         }
         .badge-discount-shipping {
             background: rgba(59, 130, 246, 0.16);
             color: #60A5FA;
+            border: 1px solid rgba(59, 130, 246, 0.28);
             font-weight: 700;
             font-size: 12px;
             padding: 3px 8px;
@@ -569,8 +696,9 @@ if (!empty($_GET['selected_id'])) {
             gap: 4px;
         }
         .badge-discount-bogo {
-            background: rgba(139, 92, 246, 0.16);
-            color: #7E22CE;
+            background: rgba(168, 85, 247, 0.16);
+            color: #C084FC;
+            border: 1px solid rgba(168, 85, 247, 0.28);
             font-weight: 700;
             font-size: 12px;
             padding: 3px 8px;
@@ -626,11 +754,12 @@ if (!empty($_GET['selected_id'])) {
 
         /* Status Pills */
         .badge-status-active {
-            background: rgba(229, 9, 25, 0.14);
-            color: #FF5C6A;
+            background: rgba(34, 197, 94, 0.14);
+            color: #4ADE80;
+            border: 1px solid rgba(34, 197, 94, 0.30);
             font-size: 12px;
             font-weight: 700;
-            padding: 3px 8px;
+            padding: 3px 9px;
             border-radius: 20px;
             display: inline-flex;
             align-items: center;
@@ -1025,47 +1154,85 @@ if (!empty($_GET['selected_id'])) {
                 </div>
             <?php endif; ?>
 
-            <!-- ================= TAB 1: COUPONS MANAGEMENT (SPLIT VIEW) ================= -->
-            <?php if ($currentTab === 'coupons'): ?>
+            <!-- ================= TAB 1: COUPONS MANAGEMENT ================= -->
+            <?php if ($currentTab === 'coupons'):
+                $cntAll = count($promos);
+                $cntActive = 0;
+                $cntSecret = 0;
+                $cntExpired = 0;
+                $cntExhausted = 0;
+                $cntInactive = 0;
+                foreach ($promos as $pr) {
+                    $st = strtoupper((string)($pr['effective_status'] ?? 'ACTIVE'));
+                    if ($st === 'ACTIVE') $cntActive++;
+                    elseif ($st === 'EXPIRED') $cntExpired++;
+                    elseif ($st === 'EXHAUSTED') $cntExhausted++;
+                    elseif ($st === 'INACTIVE') $cntInactive++;
+                    if (isset($pr['show_in_cart']) && (int)$pr['show_in_cart'] === 0) $cntSecret++;
+                }
+            ?>
                 <div class="promo-workspace-grid">
                     
-                    <!-- Left: Coupons Table & Filter Toolbar -->
                     <div class="coupons-table-card">
                         <div class="table-card-header">
                             <div>
-                                <h2 class="table-card-title">Coupons (<?= count($promos) ?>)</h2>
-                                <p class="table-card-subtitle">All your discount coupons in one place.</p>
+                                <h2 class="table-card-title">Coupons &amp; Shareable Offers (<span id="couponsTotalBadge"><?= $cntAll ?></span>)</h2>
+                                <p class="table-card-subtitle">Create public cart offers or private shareable promo links for WhatsApp, email, and social campaigns.</p>
                             </div>
-                            <div style="display: flex; gap: 8px;">
+                            <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                                 <button type="button" class="btn-header-secondary" onclick="window.exportCouponsCSV()">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                                    <span>Export</span>
+                                    <span>Export CSV</span>
                                 </button>
                                 <div style="position: relative; display: inline-block;">
-                                    <button type="button" class="btn-header-secondary" onclick="window.toggleBulkMenu(event)">
-                                        <span>Bulk Actions</span>
+                                    <button type="button" class="btn-header-secondary" id="bulkActionsBtn" onclick="window.toggleBulkMenu(event)">
+                                        <span id="bulkBtnLabel">Bulk Actions</span>
                                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>
                                     </button>
-                                    <div id="bulkActionsDropdown" style="display: none; position: absolute; right: 0; top: 38px; background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 160px; z-index: 10;">
-                                        <a href="javascript:void(0)" onclick="window.bulkSetStatus('ACTIVE')" style="display: block; padding: 8px 12px; font-size: 12.5px; color: #FF5C6A; text-decoration: none;">Enable Selected</a>
-                                        <a href="javascript:void(0)" onclick="window.bulkSetStatus('INACTIVE')" style="display: block; padding: 8px 12px; font-size: 12.5px; color: #D4D4D8; text-decoration: none;">Disable Selected</a>
+                                    <div id="bulkActionsDropdown" class="bulk-dropdown-menu">
+                                        <a href="javascript:void(0)" class="bulk-dropdown-item" style="color: #4ADE80;" onclick="window.bulkSetStatus('ACTIVE')">&#10003; Enable Selected</a>
+                                        <a href="javascript:void(0)" class="bulk-dropdown-item" onclick="window.bulkSetStatus('INACTIVE')">&bull; Disable Selected</a>
+                                        <a href="javascript:void(0)" class="bulk-dropdown-item" style="color: #F87171; border-top: 1px solid rgba(255,255,255,0.08); margin-top: 4px; padding-top: 8px;" onclick="window.bulkDeleteCoupons()">&#128465; Delete Selected</a>
                                     </div>
                                 </div>
                             </div>
+                        </div>
+
+                        <!-- Quick Filter Pills -->
+                        <div class="promo-quick-tabs" id="quickStatusTabs">
+                            <button type="button" class="promo-quick-tab active" data-quick="ALL" onclick="window.setQuickFilter('ALL', this)">
+                                <span>All</span><span class="promo-quick-count"><?= $cntAll ?></span>
+                            </button>
+                            <button type="button" class="promo-quick-tab" data-quick="ACTIVE" onclick="window.setQuickFilter('ACTIVE', this)">
+                                <span>Active</span><span class="promo-quick-count"><?= $cntActive ?></span>
+                            </button>
+                            <button type="button" class="promo-quick-tab" data-quick="SECRET" onclick="window.setQuickFilter('SECRET', this)">
+                                <span>Private Shareable</span><span class="promo-quick-count"><?= $cntSecret ?></span>
+                            </button>
+                            <button type="button" class="promo-quick-tab" data-quick="EXPIRED" onclick="window.setQuickFilter('EXPIRED', this)">
+                                <span>Expired</span><span class="promo-quick-count"><?= $cntExpired ?></span>
+                            </button>
+                            <button type="button" class="promo-quick-tab" data-quick="EXHAUSTED" onclick="window.setQuickFilter('EXHAUSTED', this)">
+                                <span>Exhausted</span><span class="promo-quick-count"><?= $cntExhausted ?></span>
+                            </button>
+                            <button type="button" class="promo-quick-tab" data-quick="INACTIVE" onclick="window.setQuickFilter('INACTIVE', this)">
+                                <span>Inactive</span><span class="promo-quick-count"><?= $cntInactive ?></span>
+                            </button>
                         </div>
 
                         <!-- Filter Toolbar -->
                         <div class="coupons-filter-toolbar">
                             <div class="search-box-input">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                <input type="text" id="couponSearchInp" placeholder="Search by code, campaign or name..." oninput="window.filterCouponsTable()">
+                                <input type="text" id="couponSearchInp" placeholder="Search by code, offer name, or campaign..." oninput="window.filterCouponsTable()">
                             </div>
 
                             <select class="filter-select" id="filterStatus" onchange="window.filterCouponsTable()">
                                 <option value="ALL">Status: All</option>
                                 <option value="ACTIVE">Active</option>
-                                <option value="SCHEDULED">Scheduled</option>
+                                <option value="EXPIRED">Expired</option>
                                 <option value="EXHAUSTED">Exhausted</option>
+                                <option value="SCHEDULED">Scheduled</option>
                                 <option value="INACTIVE">Inactive</option>
                             </select>
 
@@ -1075,6 +1242,12 @@ if (!empty($_GET['selected_id'])) {
                                 <option value="FIXED_AMOUNT">Fixed Amount</option>
                                 <option value="FREE_SHIPPING">Free Shipping</option>
                                 <option value="BUY_X_GET_Y">Buy X Get Y</option>
+                            </select>
+
+                            <select class="filter-select" id="filterVisibility" onchange="window.filterCouponsTable()">
+                                <option value="ALL">Visibility: All</option>
+                                <option value="CART">Show in Cart</option>
+                                <option value="SECRET">Private Shareable Only</option>
                             </select>
 
                             <select class="filter-select" id="filterCampaign" onchange="window.filterCouponsTable()">
@@ -1087,9 +1260,7 @@ if (!empty($_GET['selected_id'])) {
                                 <?php endforeach; ?>
                             </select>
 
-                            <button type="button" class="btn-header-secondary" onclick="window.resetCouponFilters()" title="Reset Filters" style="padding: 8px 10px;">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line></svg>
-                            </button>
+                            <button type="button" class="btn-header-secondary" onclick="window.resetCouponFilters()" title="Reset Filters" style="padding: 8px 12px; font-size: 12px;">Reset</button>
                         </div>
 
                         <!-- Data Table -->
@@ -1097,59 +1268,78 @@ if (!empty($_GET['selected_id'])) {
                             <table class="coupons-data-table" id="couponsTable">
                                 <thead>
                                     <tr>
+                                        <th style="width: 34px; text-align: center;">
+                                            <input type="checkbox" id="selectAllCoupons" onchange="window.toggleAllCouponCheckboxes(this.checked)" style="accent-color: #E50919; cursor: pointer;">
+                                        </th>
                                         <th>Coupon Code</th>
-                                        <th>Campaign</th>
+                                        <th>Offer &amp; Campaign</th>
                                         <th>Discount</th>
                                         <th>Min. Order</th>
                                         <th>Redemption</th>
                                         <th>Discount Given</th>
                                         <th>Expiry</th>
                                         <th>Status</th>
-                                        <th style="text-align: right;">Actions</th>
+                                        <th style="text-align: right;">Share &amp; Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <?php foreach ($promos as $p): 
-                                        $isSelected = ($selectedPromo && $selectedPromo['id'] === $p['id']);
-                                        $type = $p['discount_type'];
-                                        $val = (int)$p['discount_value'];
-                                        $minRupees = (int)($p['minimum_order_amount'] ?? 0) / 100;
+                                        $type = strtoupper((string)($p['discount_type'] ?? 'PERCENTAGE'));
+                                        $val = (int)($p['discount_value'] ?? 0);
+                                        $maxDiscRupees = (int)round(((int)($p['max_discount_amount'] ?? 0)) / 100);
+                                        $minRupees = (int)round(((int)($p['minimum_order_amount'] ?? 0)) / 100);
                                         $limit = (int)($p['usage_limit'] ?? 0);
                                         $used = (int)($p['usage_count'] ?? 0);
-                                        $pctUsed = $limit > 0 ? min(100, round(($used / $limit) * 100)) : 0;
-                                        $isExpired = !empty($p['is_expired']) || (!empty($p['expires_at']) && strtotime($p['expires_at']) < time());
-                                        $status = $isExpired ? 'EXPIRED' : strtoupper($p['effective_status'] ?? $p['status'] ?? ($p['is_active'] ? 'ACTIVE' : 'INACTIVE'));
-                                        $discountGiven = (int)($p['discount_given_amount'] ?? 0) / 100;
-                                        $expiryStr = !empty($p['expires_at']) ? date('d M, Y', strtotime($p['expires_at'])) : 'No Expiry';
+                                        $pctUsed = $limit > 0 ? min(100, round(($used / $limit) * 100)) : ($used > 0 ? 100 : 0);
+                                        $status = strtoupper((string)($p['effective_status'] ?? $p['status'] ?? ($p['is_active'] ? 'ACTIVE' : 'INACTIVE')));
+                                        $isExpired = ($status === 'EXPIRED');
+                                        $discountGiven = (int)round(((int)($p['discount_given_amount'] ?? 0)) / 100);
+                                        $expiryStr = !empty($p['expires_at']) ? date('d M, Y', strtotime((string)$p['expires_at'])) : 'Never';
+                                        $showInCart = ((int)($p['show_in_cart'] ?? 1) === 1);
+                                        $offerTitle = trim((string)($p['name'] ?? '')) ?: ((string)$p['code'] . ' Offer');
                                     ?>
-                                    <tr class="coupon-row <?= $isSelected ? 'selected-row' : '' ?>" 
-                                        data-id="<?= htmlspecialchars($p['id']) ?>"
-                                        data-code="<?= htmlspecialchars($p['code']) ?>"
-                                        data-campaign="<?= htmlspecialchars($p['campaign_name'] ?? '') ?>"
+                                    <tr class="coupon-row" 
+                                        data-id="<?= htmlspecialchars((string)$p['id']) ?>"
+                                        data-code="<?= htmlspecialchars((string)$p['code']) ?>"
+                                        data-name="<?= htmlspecialchars($offerTitle) ?>"
+                                        data-desc="<?= htmlspecialchars((string)($p['description'] ?? '')) ?>"
+                                        data-campaign="<?= htmlspecialchars((string)($p['campaign_name'] ?? '')) ?>"
                                         data-type="<?= htmlspecialchars($type) ?>"
+                                        data-visibility="<?= $showInCart ? 'CART' : 'SECRET' ?>"
                                         data-status="<?= htmlspecialchars($status) ?>"
-                                        onclick="window.selectCouponRow('<?= htmlspecialchars($p['id']) ?>')">
+                                        onclick="window.openCouponDetailsDrawer('<?= htmlspecialchars((string)$p['id']) ?>')">
+
+                                        <td style="text-align: center;" onclick="event.stopPropagation();">
+                                            <input type="checkbox" class="coupon-select-cb" value="<?= htmlspecialchars((string)$p['id']) ?>" onchange="window.updateBulkSelectionState()" style="accent-color: #E50919; cursor: pointer;">
+                                        </td>
 
                                         <td>
                                             <div class="code-badge-wrap">
-                                                <span><?= htmlspecialchars($p['code']) ?></span>
-                                                <button type="button" class="code-badge-copy-btn" onclick="window.copyToClipboard('<?= htmlspecialchars($p['code']) ?>', event)" title="Copy Code">
+                                                <span><?= htmlspecialchars((string)$p['code']) ?></span>
+                                                <button type="button" class="code-badge-copy-btn" onclick="window.copyToClipboard('<?= htmlspecialchars((string)$p['code']) ?>', event)" title="Copy Code">
                                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
                                                 </button>
                                             </div>
-                                            <div style="margin-top: 5px;">
-                                                <?= ((int)($p['show_in_cart'] ?? 1) === 1) ? '<span style="font-size: 10px; font-weight: 700; background: rgba(34, 197, 94, 0.14); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.3); padding: 2px 7px; border-radius: 999px; display: inline-block;">✓ Show in Cart</span>' : '<span style="font-size: 10px; font-weight: 600; background: #141418; color: #A1A1AA; border: 1px solid rgba(255, 255, 255, 0.1); padding: 2px 7px; border-radius: 999px; display: inline-block;">Hidden in Cart</span>' ?>
+                                            <div style="margin-top: 6px;">
+                                                <?php if ($showInCart): ?>
+                                                    <span style="font-size: 10px; font-weight: 700; background: rgba(34, 197, 94, 0.12); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.28); padding: 2px 7px; border-radius: 999px; display: inline-block;">&#10003; Shown in Cart</span>
+                                                <?php else: ?>
+                                                    <span style="font-size: 10px; font-weight: 700; background: rgba(245, 158, 11, 0.12); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.28); padding: 2px 7px; border-radius: 999px; display: inline-block;">Private Shareable</span>
+                                                <?php endif; ?>
                                             </div>
                                         </td>
 
                                         <td>
-                                            <div style="font-weight: 600; color: #FFFFFF;"><?= htmlspecialchars(explode('&bull;', $p['campaign_name'] ?? 'General')[0]) ?></div>
-                                            <div style="font-size: 11px; color: #A1A1AA;"><?= htmlspecialchars(explode('&bull;', $p['campaign_name'] ?? '')[1] ?? 'Standard') ?></div>
+                                            <div style="font-weight: 700; color: #FFFFFF;"><?= htmlspecialchars($offerTitle) ?></div>
+                                            <div style="font-size: 11.5px; color: #A1A1AA; margin-top: 2px;"><?= htmlspecialchars((string)($p['campaign_name'] ?? 'General Storewide')) ?></div>
                                         </td>
 
                                         <td>
                                             <?php if ($type === 'PERCENTAGE'): ?>
                                                 <span class="badge-discount-percent"><?= $val ?>% OFF</span>
+                                                <?php if ($maxDiscRupees > 0): ?>
+                                                    <div style="font-size: 10.5px; color: #A1A1AA; margin-top: 4px;">Max cap ₹<?= number_format($maxDiscRupees) ?></div>
+                                                <?php endif; ?>
                                             <?php elseif ($type === 'FIXED_AMOUNT' || $type === 'FIXED'): ?>
                                                 <span class="badge-discount-fixed">₹<?= number_format($val / 100) ?> OFF</span>
                                             <?php elseif ($type === 'FREE_SHIPPING'): ?>
@@ -1167,7 +1357,7 @@ if (!empty($_GET['selected_id'])) {
                                             <?php endif; ?>
                                         </td>
 
-                                        <td style="font-weight: 600;">₹<?= number_format($minRupees) ?></td>
+                                        <td style="font-weight: 600; color: #D4D4D8;"><?= $minRupees > 0 ? '₹' . number_format($minRupees) : '<span style="color:#71717A;">None</span>' ?></td>
 
                                         <td>
                                             <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
@@ -1177,7 +1367,7 @@ if (!empty($_GET['selected_id'])) {
                                                 <?php endif; ?>
                                             </div>
                                             <div class="progress-bar-container">
-                                                <div class="progress-bar-fill" style="width: <?= $limit > 0 ? $pctUsed : ($used > 0 ? 100 : 0) ?>%;"></div>
+                                                <div class="progress-bar-fill" style="width: <?= $pctUsed ?>%; background: <?= ($pctUsed >= 90 && $limit > 0) ? '#EF4444' : '#22C55E' ?>;"></div>
                                             </div>
                                         </td>
 
@@ -1199,47 +1389,49 @@ if (!empty($_GET['selected_id'])) {
                                             <?php endif; ?>
                                         </td>
 
-                                        <td style="text-align: right; padding-right: 16px;" onclick="event.stopPropagation();">
-                                            <div class="action-dropdown-wrap">
-                                                <button type="button" class="action-dots-btn" onclick="window.toggleRowMenu('<?= $p['id'] ?>', event)" title="More options">
-                                                    &bull;&bull;&bull;
+                                        <td style="text-align: right; padding-right: 12px;" onclick="event.stopPropagation();">
+                                            <div style="display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end;">
+                                                <button type="button" class="btn-share-pill" onclick="window.openShareCouponModal('<?= htmlspecialchars((string)$p['id']) ?>', event)" title="Share link & WhatsApp promo">
+                                                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                                                    <span>Share</span>
                                                 </button>
-                                                <div id="rowMenu_<?= $p['id'] ?>" class="action-dropdown-menu" style="width: 185px;">
-                                                    <button type="button" class="action-menu-item" onclick="window.openCouponDetailsDrawer('<?= $p['id'] ?>')">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                                                        <span>View Details</span>
+                                                <div class="action-dropdown-wrap">
+                                                    <button type="button" class="action-dots-btn" onclick="window.toggleRowMenu('<?= htmlspecialchars((string)$p['id']) ?>', event)" title="More options">
+                                                        &bull;&bull;&bull;
                                                     </button>
-                                                    <button type="button" class="action-menu-item" onclick="window.openEditCouponModal('<?= $p['id'] ?>')">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
-                                                        <span>Edit Coupon</span>
-                                                    </button>
-                                                    <button type="button" class="action-menu-item" onclick="window.duplicateCouponAction('<?= $p['id'] ?>')">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                                        <span>Duplicate</span>
-                                                    </button>
-                                                    <button type="button" class="action-menu-item" onclick="window.copyToClipboard('<?= htmlspecialchars($p['code']) ?>', event)">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                                        <span>Copy Code</span>
-                                                    </button>
-                                                    <button type="button" class="action-menu-item" onclick="window.shareCouponLink('<?= htmlspecialchars($p['code']) ?>')">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
-                                                        <span>Share Link</span>
-                                                    </button>
-                                                    <?php if ($isExpired || $status === 'INACTIVE'): ?>
-                                                    <button type="button" class="action-menu-item" onclick="window.renewCouponAction('<?= $p['id'] ?>')">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
-                                                        <span style="color: #FF5C6A; font-weight: 600;">Renew (+30 Days)</span>
-                                                    </button>
-                                                    <?php endif; ?>
-                                                    <div style="height: 1px; background: #141418; margin: 4px 0;"></div>
-                                                    <button type="button" class="action-menu-item" onclick="window.toggleCouponStatus('<?= $p['id'] ?>', <?= $p['is_active'] ? 0 : 1 ?>)">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                                                        <span><?= $p['is_active'] ? 'Disable Coupon' : 'Enable Coupon' ?></span>
-                                                    </button>
-                                                    <button type="button" class="action-menu-item danger" onclick="window.deleteCouponAction('<?= $p['id'] ?>', '<?= htmlspecialchars(addslashes($p['code'])) ?>')">
-                                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                                                        <span>Delete Coupon</span>
-                                                    </button>
+                                                    <div id="rowMenu_<?= htmlspecialchars((string)$p['id']) ?>" class="action-dropdown-menu" style="width: 195px;">
+                                                        <button type="button" class="action-menu-item" onclick="window.openCouponDetailsDrawer('<?= htmlspecialchars((string)$p['id']) ?>')">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                                                            <span>View Analytics</span>
+                                                        </button>
+                                                        <button type="button" class="action-menu-item" onclick="window.openEditCouponModal('<?= htmlspecialchars((string)$p['id']) ?>')">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                                            <span>Edit Coupon</span>
+                                                        </button>
+                                                        <button type="button" class="action-menu-item" onclick="window.duplicateCouponAction('<?= htmlspecialchars((string)$p['id']) ?>')">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                                                            <span>Duplicate</span>
+                                                        </button>
+                                                        <button type="button" class="action-menu-item" onclick="window.openShareCouponModal('<?= htmlspecialchars((string)$p['id']) ?>', event)">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                                                            <span>Share Offer Link</span>
+                                                        </button>
+                                                        <?php if ($isExpired || $status === 'INACTIVE'): ?>
+                                                        <button type="button" class="action-menu-item" onclick="window.renewCouponAction('<?= htmlspecialchars((string)$p['id']) ?>')">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                                                            <span style="color: #4ADE80; font-weight: 600;">Renew (+30 Days)</span>
+                                                        </button>
+                                                        <?php endif; ?>
+                                                        <div style="height: 1px; background: #141418; margin: 4px 0;"></div>
+                                                        <button type="button" class="action-menu-item" onclick="window.toggleCouponStatus('<?= htmlspecialchars((string)$p['id']) ?>', <?= $p['is_active'] ? 0 : 1 ?>)">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                                                            <span><?= $p['is_active'] ? 'Disable Coupon' : 'Enable Coupon' ?></span>
+                                                        </button>
+                                                        <button type="button" class="action-menu-item danger" onclick="window.deleteCouponAction('<?= htmlspecialchars((string)$p['id']) ?>', '<?= htmlspecialchars(addslashes((string)$p['code'])) ?>')">
+                                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                                            <span>Delete Coupon</span>
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                         </td>
@@ -1247,151 +1439,33 @@ if (!empty($_GET['selected_id'])) {
                                     <?php endforeach; ?>
                                 </tbody>
                             </table>
+
+                            <div id="couponsEmptyState" class="coupons-empty-state">
+                                <div style="font-size: 15px; font-weight: 700; color: #FFFFFF; margin-bottom: 4px;"><?= $cntAll === 0 ? 'No coupons created yet' : 'No coupons match your filters' ?></div>
+                                <div style="font-size: 12.5px; color: #A1A1AA; margin-bottom: 14px;"><?= $cntAll === 0 ? 'Publish your first discount or shareable coupon link.' : 'Try clearing search or switching status filters.' ?></div>
+                                <?php if ($cntAll === 0): ?>
+                                    <button type="button" class="btn-header-primary" onclick="window.openCreateCouponModal()">+ Create Coupon</button>
+                                <?php else: ?>
+                                    <button type="button" class="btn-header-secondary" onclick="window.resetCouponFilters()" style="border-color: #E50919; color: #FF5C6A;">Reset Filters</button>
+                                <?php endif; ?>
+                            </div>
                         </div>
 
                         <!-- Pagination Footer -->
-                        <?php
-                        $totalCoupons = count($promos);
-                        $perPage = 10;
-                        $totalPages = max(1, (int)ceil($totalCoupons / $perPage));
-                        $currentPage = 1;
-                        ?>
                         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 18px; padding-top: 16px; border-top: 1px solid #141418; font-size: 12.5px; color: #A1A1AA;">
-                            <div>Showing <?= $totalCoupons > 0 ? '1&ndash;' . min($perPage, $totalCoupons) : '0' ?> of <?= $totalCoupons ?> <?= $totalCoupons === 1 ? 'coupon' : 'coupons' ?></div>
+                            <div id="couponsShowingText">Showing 0 of 0 coupons</div>
                             <div style="display: flex; align-items: center; gap: 16px;">
                                 <div style="display: flex; align-items: center; gap: 6px;">
                                     <span>Rows per page</span>
-                                    <select class="filter-select" style="padding: 4px 8px; font-size: 12px;">
-                                        <option value="10">10</option>
+                                    <select id="couponsPerPageSelect" class="filter-select" onchange="window.changeCouponsPerPage(this.value)" style="padding: 4px 8px; font-size: 12px;">
+                                        <option value="10" selected>10</option>
                                         <option value="25">25</option>
                                         <option value="50">50</option>
                                     </select>
                                 </div>
-                                <div style="display: flex; gap: 4px;">
-                                    <button type="button" class="btn-header-secondary" style="padding: 4px 8px; font-size: 11px; opacity: 0.5; cursor: default;" disabled>&lt;</button>
-                                    <?php for ($pNum = 1; $pNum <= $totalPages; $pNum++): ?>
-                                        <button type="button" class="<?= ($pNum === $currentPage) ? 'btn-header-primary' : 'btn-header-secondary' ?>" style="padding: 4px 10px; font-size: 11px; <?= ($pNum === $currentPage) ? 'background: #E50919;' : '' ?>">
-                                            <?= $pNum ?>
-                                        </button>
-                                    <?php endfor; ?>
-                                    <button type="button" class="btn-header-secondary" style="padding: 4px 8px; font-size: 11px; opacity: 0.5; cursor: default;" disabled>&gt;</button>
-                                </div>
+                                <div id="couponsPaginationControls" style="display: flex; gap: 4px; align-items: center;"></div>
                             </div>
                         </div>
-                    </div>
-
-                    <!-- Right: Coupon Overview Panel -->
-                    <div class="coupon-overview-card" id="couponOverviewPanel">
-                        <?php if ($selectedPromo): 
-                            $selType = $selectedPromo['discount_type'];
-                            $selVal = (int)$selectedPromo['discount_value'];
-                            $selMin = (int)($selectedPromo['minimum_order_amount'] ?? 0) / 100;
-                            $selUsed = (int)($selectedPromo['usage_count'] ?? 0);
-                            $selLimit = (int)($selectedPromo['usage_limit'] ?? 0);
-                            $selPct = $selLimit > 0 ? min(100, round(($selUsed / $selLimit) * 100)) : ($selUsed > 0 ? 100 : 0);
-                            $selGiven = (int)($selectedPromo['discount_given_amount'] ?? 0) / 100;
-                            $selExp = !empty($selectedPromo['expires_at']) ? date('d M, Y', strtotime($selectedPromo['expires_at'])) : '31 Dec, 2026';
-                            $selStatus = strtoupper($selectedPromo['status'] ?? ($selectedPromo['is_active'] ? 'ACTIVE' : 'INACTIVE'));
-                        ?>
-                            <div class="overview-title">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
-                                <span>Coupon Overview</span>
-                            </div>
-
-                            <div class="overview-main-badge">
-                                <div>
-                                    <div style="display: flex; align-items: center; gap: 8px;">
-                                        <span style="font-size: 18px; font-weight: 800; font-family: monospace; color: #FFFFFF;" id="ovCode"><?= htmlspecialchars($selectedPromo['code']) ?></span>
-                                        <button type="button" class="code-badge-copy-btn" onclick="window.copyToClipboard('<?= htmlspecialchars($selectedPromo['code']) ?>', event)" title="Copy Code">
-                                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                        </button>
-                                    </div>
-                                    <div style="font-size: 12px; color: #A1A1AA; margin-top: 2px;" id="ovCampaign"><?= htmlspecialchars(explode('&bull;', $selectedPromo['campaign_name'] ?? 'General')[0]) ?></div>
-                                </div>
-                                <span class="badge-status-active" id="ovStatusBadge">
-                                    <span style="width: 5px; height: 5px; border-radius: 50%; background: #22C55E;"></span> <?= htmlspecialchars(ucfirst(strtolower($selStatus))) ?>
-                                </span>
-                            </div>
-
-                            <!-- Key Specifications -->
-                            <div class="overview-detail-row">
-                                <span class="overview-detail-label">Discount Type</span>
-                                <span class="overview-detail-val" id="ovType">
-                                    <?php 
-                                    if ($selType === 'PERCENTAGE') echo "Percentage ({$selVal}% OFF)";
-                                    elseif ($selType === 'FIXED_AMOUNT' || $selType === 'FIXED') echo "Fixed Amount (₹" . number_format($selVal / 100) . " OFF)";
-                                    elseif ($selType === 'FREE_SHIPPING') echo "Free Standard Shipping";
-                                    elseif ($selType === 'BUY_X_GET_Y') echo "Buy 2 Get 1 Free";
-                                    else echo "Promotional";
-                                    ?>
-                                </span>
-                            </div>
-
-                            <div class="overview-detail-row">
-                                <span class="overview-detail-label">Minimum Order</span>
-                                <span class="overview-detail-val" id="ovMin">₹<?= number_format($selMin) ?></span>
-                            </div>
-
-                            <div style="padding: 6px 0;">
-                                <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px;">
-                                    <span class="overview-detail-label">Total Redemptions</span>
-                                    <span class="overview-detail-val" id="ovUsageCount"><?= $selUsed ?> / <?= $selLimit > 0 ? $selLimit : '∞' ?></span>
-                                </div>
-                                <div class="progress-bar-container" style="width: 100%; height: 7px;">
-                                    <div class="progress-bar-fill" id="ovProgressFill" style="width: <?= $selPct ?>%;"></div>
-                                </div>
-                            </div>
-
-                            <div class="overview-detail-row">
-                                <span class="overview-detail-label">Discount Given</span>
-                                <span class="overview-detail-val" id="ovGiven">₹<?= number_format($selGiven) ?></span>
-                            </div>
-
-                            <div class="overview-detail-row">
-                                <span class="overview-detail-label">Expiry Date</span>
-                                <span class="overview-detail-val" id="ovExpiry"><?= $selExp ?></span>
-                            </div>
-
-                            <!-- Primary View Details Button -->
-                            <button type="button" class="btn-view-details" onclick="window.openCouponDetailsDrawer('<?= $selectedPromo['id'] ?>')">
-                                <span>View Details</span>
-                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
-                            </button>
-
-                            <!-- Quick Actions -->
-                            <div class="quick-actions-box">
-                                <div class="quick-actions-title">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 11 12 14 22 4"></polyline><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
-                                    <span>Quick Actions</span>
-                                </div>
-                                <div class="quick-actions-btns">
-                                    <button type="button" class="btn-qa" onclick="window.openEditCouponModal('<?= $selectedPromo['id'] ?>')">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
-                                        <span>Edit</span>
-                                    </button>
-                                    <button type="button" class="btn-qa" onclick="window.duplicateCouponAction('<?= $selectedPromo['id'] ?>')">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                                        <span>Duplicate</span>
-                                    </button>
-                                    <button type="button" class="btn-qa" onclick="window.shareCouponLink('<?= $selectedPromo['code'] ?>')">
-                                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
-                                        <span>Share</span>
-                                    </button>
-                                </div>
-
-                                <!-- Toggle Switch -->
-                                <div class="switch-toggle-row">
-                                    <div class="switch-lbl">
-                                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                                        <span>Enable / Disable Coupon</span>
-                                    </div>
-                                    <label class="switch-input">
-                                        <input type="checkbox" id="ovToggleInput" <?= !empty($selectedPromo['is_active']) ? 'checked' : '' ?> onchange="window.toggleCouponStatus('<?= $selectedPromo['id'] ?>', this.checked ? 1 : 0)">
-                                        <span class="slider-round"></span>
-                                    </label>
-                                </div>
-                            </div>
-                        <?php endif; ?>
                     </div>
 
                 </div>
@@ -1423,10 +1497,11 @@ if (!empty($_GET['selected_id'])) {
         </main>
     </div>
 
-    <!-- Hidden POST Forms for One-Click Actions -->
+    <!-- Hidden POST Forms for One-Click & Bulk Actions -->
     <form method="POST" action="promotions.php" id="actionForm" style="display: none;">
         <input type="hidden" name="action" id="formActionVal">
         <input type="hidden" name="id" id="formIdVal">
+        <input type="hidden" name="ids" id="formIdsVal">
         <input type="hidden" name="active" id="formActiveVal">
     </form>
 
@@ -1456,28 +1531,42 @@ if (!empty($_GET['selected_id'])) {
 
                         <label style="display: block; font-size: 12px; font-weight: 700; color: #D4D4D8; margin-bottom: 5px;">Coupon Code *</label>
                         <div style="display: flex; gap: 8px; align-items: stretch; margin-bottom: 14px;">
-                            <input type="text" name="code" id="couponCodeInp" required placeholder="e.g. WELLNESS15" class="form-control" style="font-family: monospace; font-size: 15px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 10px; padding: 10px 14px; border: 1.5px solid rgba(255, 255, 255, 0.11); background: #08080A; flex: 1;">
+                            <input type="text" name="code" id="couponCodeInp" required placeholder="e.g. PROBIRD15" class="form-control" style="font-family: monospace; font-size: 15px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; border-radius: 10px; padding: 10px 14px; border: 1.5px solid rgba(255, 255, 255, 0.11); background: #08080A; flex: 1;">
                             <button type="button" onclick="window.autoGenCode()" class="btn-header-secondary" style="font-size: 12.5px; font-weight: 600; white-space: nowrap; border-radius: 10px; padding: 0 16px; background: #141418; border: 1px solid rgba(255, 255, 255, 0.11); color: #FF5C6A; display: flex; align-items: center; gap: 6px;">
                                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
                                 <span>Generate Code</span>
                             </button>
                         </div>
 
-                        <input type="hidden" name="campaign_name" id="couponCampaignSelect" value="General Storewide Promotion">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
+                            <div>
+                                <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;">Offer Title</label>
+                                <input type="text" name="name" id="couponNameInp" placeholder="e.g. Season Kickoff 15% Off" class="form-control" style="border-radius: 8px; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.11); background: #08080A;">
+                            </div>
+                            <div>
+                                <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;">Campaign Tag</label>
+                                <input type="text" name="campaign_name" id="couponCampaignSelect" value="General Storewide Promotion" placeholder="e.g. Cricket Season Sale" class="form-control" style="border-radius: 8px; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.11); background: #08080A;">
+                            </div>
+                        </div>
 
-                        <div style="margin-top: 14px; padding: 12px; background: #08080A; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.11);">
-                            <label style="display: block; font-size: 12px; font-weight: 700; color: #FFFFFF; margin-bottom: 6px;">Show this coupon in cart?</label>
-                            <div style="display: flex; gap: 16px; align-items: center;">
+                        <div style="margin-bottom: 12px;">
+                            <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;">Customer Promo Note (Optional)</label>
+                            <input type="text" name="description" id="couponDescInp" placeholder="Shown on shareable coupon landing card..." class="form-control" style="border-radius: 8px; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.11); background: #08080A;">
+                        </div>
+
+                        <div style="margin-top: 10px; padding: 12px; background: #08080A; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.11);">
+                            <label style="display: block; font-size: 12px; font-weight: 700; color: #FFFFFF; margin-bottom: 6px;">Visibility &amp; Sharing Mode</label>
+                            <div style="display: flex; gap: 16px; align-items: center; flex-wrap: wrap;">
                                 <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #D4D4D8; cursor: pointer;">
-                                    <input type="radio" name="show_in_cart" id="modalShowInCartYes" value="1" checked style="accent-color: #FF5C6A; width: 16px; height: 16px;">
-                                    <span>Yes (Show in Cart &amp; Checkout)</span>
+                                    <input type="radio" name="show_in_cart" id="modalShowInCartYes" value="1" checked style="accent-color: #E50919; width: 16px; height: 16px;">
+                                    <span>Public (Show in Checkout + Shareable Link)</span>
                                 </label>
                                 <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #D4D4D8; cursor: pointer;">
-                                    <input type="radio" name="show_in_cart" id="modalShowInCartNo" value="0" style="accent-color: #FF5C6A; width: 16px; height: 16px;">
-                                    <span>No (Hidden / Secret Code)</span>
+                                    <input type="radio" name="show_in_cart" id="modalShowInCartNo" value="0" style="accent-color: #E50919; width: 16px; height: 16px;">
+                                    <span>Private (Shareable Link / Secret Code Only)</span>
                                 </label>
                             </div>
-                            <span style="font-size: 11px; color: #A1A1AA; margin-top: 4px; display: block;">If Yes, customers will see this offer listed directly on the cart page.</span>
+                            <span style="font-size: 11px; color: #A1A1AA; margin-top: 5px; display: block;">Every coupon gets a shareable link (/coupon/CODE). Private codes stay hidden until shared.</span>
                         </div>
                     </div>
 
@@ -1505,12 +1594,22 @@ if (!empty($_GET['selected_id'])) {
                             </button>
                         </div>
 
-                        <!-- Dynamic Discount Value Input -->
-                        <div id="modalDiscountValBox" style="display: block;">
-                            <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;" id="modalDiscountValLabel">Discount Percentage (% OFF)</label>
-                            <div style="position: relative; max-width: 220px;">
-                                <input type="number" name="discount_value" id="modalDiscountValInput" value="15" min="1" max="100" required class="form-control" style="border-radius: 8px; font-size: 16px; font-weight: 700; padding: 8px 55px 8px 12px; border: 1px solid rgba(255, 255, 255, 0.11);">
-                                <span id="modalDiscountUnitAddon" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 700; color: #A1A1AA; pointer-events: none;">% OFF</span>
+                        <!-- Dynamic Discount Value + Max Cap Inputs -->
+                        <div id="modalDiscountValBox" style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px;">
+                            <div>
+                                <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;" id="modalDiscountValLabel">Discount Percentage (% OFF)</label>
+                                <div style="position: relative;">
+                                    <input type="number" name="discount_value" id="modalDiscountValInput" value="15" min="1" max="100" required class="form-control" style="border-radius: 8px; font-size: 16px; font-weight: 700; padding: 8px 60px 8px 12px; border: 1px solid rgba(255, 255, 255, 0.11);">
+                                    <span id="modalDiscountUnitAddon" style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12.5px; font-weight: 700; color: #A1A1AA; pointer-events: none;">% OFF</span>
+                                </div>
+                            </div>
+                            <div id="modalDiscountCapBox">
+                                <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;">Max Discount Cap (₹)</label>
+                                <div style="position: relative;">
+                                    <span style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font-size: 13px; font-weight: 600; color: #A1A1AA;">₹</span>
+                                    <input type="number" name="max_discount_rupees" id="couponMaxDiscInp" value="0" min="0" placeholder="0 = No Cap" class="form-control" style="border-radius: 8px; font-size: 14px; font-weight: 600; padding: 8px 12px 8px 24px; border: 1px solid rgba(255, 255, 255, 0.11);">
+                                </div>
+                                <span style="font-size: 10.5px; color: #A1A1AA; margin-top: 3px; display: block;">0 = Unlimited percentage savings</span>
                             </div>
                         </div>
 
@@ -1561,29 +1660,37 @@ if (!empty($_GET['selected_id'])) {
                             <span>Schedule &amp; Expiry</span>
                         </div>
                         
-                        <div>
-                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
-                                <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin: 0;">Expiry Date</label>
-                                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: #D4D4D8; cursor: pointer; margin: 0;">
-                                    <input type="checkbox" id="couponNoExpiryCb" onchange="window.toggleNoExpiry(this.checked)" style="accent-color: #FF5C6A; cursor: pointer;">
-                                    <span>Never Expires</span>
-                                </label>
+                        <div style="display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; align-items: start;">
+                            <div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+                                    <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin: 0;">Expiry Date</label>
+                                    <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: #D4D4D8; cursor: pointer; margin: 0;">
+                                        <input type="checkbox" id="couponNoExpiryCb" onchange="window.toggleNoExpiry(this.checked)" style="accent-color: #E50919; cursor: pointer;">
+                                        <span>Never Expires</span>
+                                    </label>
+                                </div>
+                                <input type="date" name="expires_at" id="couponExpiryInp" value="<?= date('Y-m-d', strtotime('+60 days')) ?>" class="form-control" style="border-radius: 8px; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.11); width: 100%;">
+                                <span id="couponExpiryNote" style="font-size: 11px; color: #A1A1AA; margin-top: 3px; display: block;">Expires at end of day (23:59:59)</span>
                             </div>
-                            <input type="date" name="expires_at" id="couponExpiryInp" value="<?= date('Y-m-d', strtotime('+60 days')) ?>" class="form-control" style="border-radius: 8px; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.11); width: 100%;">
-                            <span id="couponExpiryNote" style="font-size: 11px; color: #A1A1AA; margin-top: 3px; display: block;">Expires at end of day (23:59:59)</span>
-                            <input type="hidden" name="status" id="couponStatusSelect" value="ACTIVE">
+                            <div>
+                                <label style="display: block; font-size: 12px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;">Coupon Status</label>
+                                <select name="status" id="couponStatusSelect" class="form-control" style="border-radius: 8px; font-size: 13px; border: 1px solid rgba(255, 255, 255, 0.11); background: #08080A;">
+                                    <option value="ACTIVE">Active (Live)</option>
+                                    <option value="INACTIVE">Inactive (Paused)</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
                     <!-- Live Summary Preview Banner -->
                     <div style="background: #141418; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 12px; padding: 12px 16px; display: flex; align-items: flex-start; gap: 12px;">
-                        <div style="width: 28px; height: 28px; border-radius: 6px; background: rgba(255, 255, 255, 0.11); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #FF5C6A;">
+                        <div style="width: 28px; height: 28px; border-radius: 6px; background: rgba(229, 9, 25, 0.14); display: flex; align-items: center; justify-content: center; flex-shrink: 0; color: #FF5C6A;">
                             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
                         </div>
                         <div>
                             <div style="font-size: 10.5px; font-weight: 700; color: #A1A1AA; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 2px;">Summary Preview</div>
                             <div id="couponLiveSummaryText" style="font-size: 13px; color: #FFFFFF; line-height: 1.45;">
-                                Customers get <strong>15% OFF</strong> on orders over <strong>₹499</strong> using code <strong style="font-family: monospace; color: #FF5C6A; background: rgba(255, 255, 255, 0.11); padding: 2px 6px; border-radius: 4px;">IMMUNITY15</strong>.
+                                Customers get <strong>15% OFF</strong> using code <strong style="font-family: monospace; color: #FF5C6A; background: rgba(255, 255, 255, 0.11); padding: 2px 6px; border-radius: 4px;">PROBIRD15</strong>.
                             </div>
                         </div>
                     </div>
@@ -1602,21 +1709,57 @@ if (!empty($_GET['selected_id'])) {
         </div>
     </div>
 
-    <!-- MODAL 4: COUPON DETAILS SLIDE-OUT / DRAWER -->
+    <!-- MODAL 4: COUPON DETAILS DRAWER -->
     <div class="modal-backdrop-custom" id="couponDetailsDrawer">
-        <div class="modal-card-custom" style="max-width: 580px;">
+        <div class="modal-card-custom" style="max-width: 600px;">
             <div class="modal-header-custom">
                 <div>
-                    <h3 style="font-size: 17px; font-weight: 800; color: #FFFFFF; margin: 0;" id="drawerTitle">Coupon Details</h3>
-                    <p style="font-size: 12px; color: #A1A1AA; margin: 2px 0 0 0;" id="drawerSub">Complete promotional audit and redemption metrics.</p>
+                    <h3 style="font-size: 17px; font-weight: 800; color: #FFFFFF; margin: 0;" id="drawerTitle">Coupon Analytics</h3>
+                    <p style="font-size: 12px; color: #A1A1AA; margin: 2px 0 0 0;" id="drawerSub">Redemption performance and sharing details.</p>
                 </div>
                 <button type="button" onclick="document.getElementById('couponDetailsDrawer').style.display='none'" style="background: none; border: none; font-size: 22px; cursor: pointer; color: #A1A1AA;">&times;</button>
             </div>
-            <div class="modal-body-custom" id="drawerBody">
-                <!-- Dynamically populated via JS -->
-            </div>
+            <div class="modal-body-custom" id="drawerBody"></div>
             <div class="modal-footer-custom">
                 <button type="button" class="btn-header-secondary" onclick="document.getElementById('couponDetailsDrawer').style.display='none'">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL 5: SHAREABLE COUPON KIT MODAL -->
+    <div class="modal-backdrop-custom" id="shareCouponModal">
+        <div class="modal-card-custom" style="max-width: 540px;">
+            <div class="modal-header-custom">
+                <div>
+                    <h3 style="font-size: 18px; font-weight: 800; color: #FFFFFF; margin: 0;">Share Coupon &amp; Direct Link</h3>
+                    <p style="font-size: 12.5px; color: #A1A1AA; margin: 3px 0 0 0;">Customers who open this link automatically unlock the offer at checkout.</p>
+                </div>
+                <button type="button" onclick="window.closeShareCouponModal()" style="background: none; border: none; font-size: 22px; cursor: pointer; color: #A1A1AA;">&times;</button>
+            </div>
+            <div class="modal-body-custom">
+                <div style="background: linear-gradient(135deg, rgba(229, 9, 25, 0.14) 0%, #141418 100%); border: 1px solid rgba(229, 9, 25, 0.35); border-radius: 14px; padding: 18px; margin-bottom: 18px; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;">
+                    <div>
+                        <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: #FF5C6A;" id="shareCardMeta">Offer</div>
+                        <div style="font-size: 22px; font-weight: 800; color: #FFFFFF; font-family: monospace; margin: 3px 0;" id="shareCardCode">PROBIRD15</div>
+                        <div style="font-size: 12.5px; color: #D4D4D8;" id="shareCardBenefit">15% OFF</div>
+                    </div>
+                    <button type="button" class="btn-header-secondary" onclick="window.copyToClipboard(document.getElementById('shareCardCode').textContent)">Copy Code</button>
+                </div>
+
+                <label style="display: block; font-size: 12px; font-weight: 700; color: #D4D4D8; margin-bottom: 6px;">Shareable Auto-Apply Link</label>
+                <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+                    <input type="text" id="shareLinkInput" readonly class="form-control" style="font-family: monospace; font-size: 12.5px; background: #08080A; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; color: #4ADE80; flex: 1;">
+                    <button type="button" class="btn-header-primary" onclick="window.copyShareUrl()">Copy Link</button>
+                </div>
+
+                <label style="display: block; font-size: 12px; font-weight: 700; color: #D4D4D8; margin-bottom: 6px;">Promo Message (WhatsApp / SMS / Instagram)</label>
+                <textarea id="sharePromoMsg" rows="3" class="form-control" style="font-size: 13px; background: #08080A; border: 1px solid rgba(255,255,255,0.14); border-radius: 8px; color: #FFFFFF; margin-bottom: 14px;"></textarea>
+
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;">
+                    <button type="button" class="btn-header-secondary" style="justify-content: center;" onclick="window.copyShareMessage()">Copy Message</button>
+                    <a id="shareWhatsappBtn" href="#" target="_blank" class="btn-header-secondary" style="justify-content: center; border-color: rgba(34, 197, 94, 0.35); color: #4ADE80;">WhatsApp</a>
+                    <a id="shareOpenPreviewBtn" href="#" target="_blank" class="btn-header-secondary" style="justify-content: center;">Preview Page</a>
+                </div>
             </div>
         </div>
     </div>
@@ -1629,52 +1772,101 @@ if (!empty($_GET['selected_id'])) {
 
     <!-- Interactive JavaScript Logic -->
     <script>
-    // 0. Coupons Data Source for Instant Edit Modal
     window.COUPONS_DATA = <?= json_encode(array_column($promos, null, 'id'), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?> || {};
+    window.COUPON_PAGINATION = { page: 1, perPage: 10, quickTab: 'ALL' };
 
-    // 1. Toast Notification Helper
     window.showToast = function(msg) {
         const toast = document.getElementById('promoToast');
         const txt = document.getElementById('promoToastMsg');
         if (toast && txt) {
             txt.textContent = msg;
             toast.style.display = 'flex';
-            setTimeout(() => { toast.style.display = 'none'; }, 2600);
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => { toast.style.display = 'none'; }, 2600);
         }
     };
 
-    // 2. 1-Click Copy Code to Clipboard
     window.copyToClipboard = function(code, e) {
         if (e) e.stopPropagation();
         navigator.clipboard.writeText(code).then(() => {
-            window.showToast('Copied coupon code "' + code + '" to clipboard!');
+            window.showToast('Copied coupon code "' + code + '"!');
         }).catch(() => {
             window.showToast('Coupon code: ' + code);
         });
     };
 
-    // 3. Share link
+    window.buildShareUrl = function(code) {
+        return window.location.origin + '/coupon/' + encodeURIComponent(String(code || '').trim().toUpperCase());
+    };
+
+    window.formatBenefitText = function(c) {
+        const type = String(c.discount_type || 'PERCENTAGE').toUpperCase();
+        const val = parseInt(c.discount_value || 0, 10);
+        const maxR = Math.round((c.max_discount_amount || 0) / 100);
+        if (type === 'PERCENTAGE') {
+            return val + '% OFF' + (maxR > 0 ? ' (up to ₹' + maxR.toLocaleString('en-IN') + ')' : '');
+        }
+        if (type === 'FIXED_AMOUNT' || type === 'FIXED') {
+            return '₹' + Math.round(val / 100).toLocaleString('en-IN') + ' OFF';
+        }
+        if (type === 'FREE_SHIPPING') return 'FREE Shipping';
+        if (type === 'BUY_X_GET_Y') return 'Buy 2 Get 1 Free';
+        return 'Special Discount';
+    };
+
     window.shareCouponLink = function(code) {
-        const url = window.location.origin + '/apply-coupon.php?code=' + encodeURIComponent(code);
+        const url = window.buildShareUrl(code);
         navigator.clipboard.writeText(url).then(() => {
-            window.showToast('Share link copied: ' + url);
+            window.showToast('Shareable link copied: ' + url);
         });
     };
 
-    // 4. Auto Generate Coupon Code
+    window.openShareCouponModal = function(id, e) {
+        if (e) e.stopPropagation();
+        const c = window.COUPONS_DATA ? window.COUPONS_DATA[id] : null;
+        if (!c) return;
+        const code = String(c.code || '').toUpperCase();
+        const url = window.buildShareUrl(code);
+        const benefit = window.formatBenefitText(c);
+        const minR = Math.round((c.minimum_order_amount || 0) / 100);
+        const minPart = minR > 0 ? ` on orders above ₹${minR.toLocaleString('en-IN')}` : '';
+        const msg = `Play Strong with ProBird Sports! Use code ${code} for ${benefit}${minPart}, or tap here to auto-apply: ${url}`;
+
+        document.getElementById('shareCardCode').textContent = code;
+        document.getElementById('shareCardBenefit').textContent = benefit + (minR > 0 ? ` • Min. ₹${minR.toLocaleString('en-IN')}` : ' • No minimum order');
+        document.getElementById('shareCardMeta').textContent = (parseInt(c.show_in_cart ?? 1, 10) === 1) ? 'Public + Shareable Link' : 'Private Shareable Link';
+        document.getElementById('shareLinkInput').value = url;
+        document.getElementById('sharePromoMsg').value = msg;
+        document.getElementById('shareWhatsappBtn').href = 'https://wa.me/?text=' + encodeURIComponent(msg);
+        document.getElementById('shareOpenPreviewBtn').href = url;
+        document.getElementById('shareCouponModal').style.display = 'flex';
+    };
+
+    window.closeShareCouponModal = function() {
+        document.getElementById('shareCouponModal').style.display = 'none';
+    };
+
+    window.copyShareUrl = function() {
+        const val = document.getElementById('shareLinkInput')?.value || '';
+        navigator.clipboard.writeText(val).then(() => window.showToast('Shareable link copied!'));
+    };
+
+    window.copyShareMessage = function() {
+        const val = document.getElementById('sharePromoMsg')?.value || '';
+        navigator.clipboard.writeText(val).then(() => window.showToast('Promo message copied!'));
+    };
+
     window.autoGenCode = function() {
-        const prefixes = ['NUX', 'SAVE', 'WELL', 'NUTR', 'SPECIAL', 'DEAL'];
+        const prefixes = ['PROBIRD', 'SPORT', 'MATCH', 'TEAM', 'VICTORY', 'SAVE'];
         const p = prefixes[Math.floor(Math.random() * prefixes.length)];
-        const num = Math.floor(10 + Math.random() * 90);
-        const code = p + num;
+        const num = Math.floor(10 + Math.random() * 89);
         const inp = document.getElementById('couponCodeInp');
         if (inp) {
-            inp.value = code;
+            inp.value = p + num;
             window.updateCouponLiveSummary();
         }
     };
 
-    // 5. Discount Type Segmented Pills Selector
     window.selectDiscountType = function(type) {
         const hiddenType = document.getElementById('modalDiscountType');
         if (hiddenType) hiddenType.value = type;
@@ -1684,6 +1876,7 @@ if (!empty($_GET['selected_id'])) {
         });
 
         const valBox = document.getElementById('modalDiscountValBox');
+        const capBox = document.getElementById('modalDiscountCapBox');
         const notice = document.getElementById('modalFreeShippingNotice');
         const lbl = document.getElementById('modalDiscountValLabel');
         const inp = document.getElementById('modalDiscountValInput');
@@ -1694,18 +1887,20 @@ if (!empty($_GET['selected_id'])) {
             if (notice) notice.style.display = 'flex';
             if (inp) inp.required = false;
         } else {
-            if (valBox) valBox.style.display = 'block';
+            if (valBox) valBox.style.display = 'grid';
             if (notice) notice.style.display = 'none';
             if (inp) inp.required = true;
 
             if (type === 'PERCENTAGE') {
+                if (capBox) capBox.style.display = 'block';
                 if (lbl) lbl.textContent = 'Discount Percentage (% OFF)';
                 if (addon) addon.textContent = '% OFF';
                 if (inp) {
                     inp.max = 100;
                     if (!inp.value || parseInt(inp.value, 10) > 100) inp.value = 15;
                 }
-            } else if (type === 'FIXED_AMOUNT') {
+            } else if (type === 'FIXED_AMOUNT' || type === 'FIXED') {
+                if (capBox) capBox.style.display = 'none';
                 if (lbl) lbl.textContent = 'Flat Rupee Amount (₹ OFF)';
                 if (addon) addon.textContent = '₹ OFF';
                 if (inp) {
@@ -1717,27 +1912,26 @@ if (!empty($_GET['selected_id'])) {
         window.updateCouponLiveSummary();
     };
 
-    // 6. Real-Time Dynamic Summary Preview
     window.updateCouponLiveSummary = function() {
         const code = (document.getElementById('couponCodeInp')?.value || 'COUPON').trim().toUpperCase();
         const type = document.getElementById('modalDiscountType')?.value || 'PERCENTAGE';
         const val = document.getElementById('modalDiscountValInput')?.value || '15';
+        const maxCap = parseInt(document.getElementById('couponMaxDiscInp')?.value || '0', 10);
         const minCart = parseInt(document.getElementById('couponMinCartInp')?.value || '0', 10);
         const expDate = document.getElementById('couponExpiryInp')?.value;
         const noExpiry = document.getElementById('couponNoExpiryCb')?.checked;
         const summaryEl = document.getElementById('couponLiveSummaryText');
         if (!summaryEl) return;
 
-        let discountTxt = (type === 'PERCENTAGE') ? `<strong>${val}% OFF</strong>` :
-                          (type === 'FIXED_AMOUNT') ? `<strong>₹${val} OFF</strong>` :
+        let discountTxt = (type === 'PERCENTAGE') ? `<strong>${val}% OFF</strong>` + (maxCap > 0 ? ` (up to ₹${maxCap.toLocaleString('en-IN')})` : '') :
+                          (type === 'FIXED_AMOUNT' || type === 'FIXED') ? `<strong>₹${val} OFF</strong>` :
                           (type === 'FREE_SHIPPING') ? `<strong>FREE Delivery</strong>` : `<strong>Discount</strong>`;
         let minTxt = minCart > 0 ? ` on orders over <strong>₹${minCart.toLocaleString('en-IN')}</strong>` : ' with no minimum order';
-        let expTxt = noExpiry ? ' • Never Expires' : (expDate ? ` • Expires ${expDate}` : '');
+        let expTxt = noExpiry ? ' &bull; Never Expires' : (expDate ? ` &bull; Expires ${expDate}` : '');
 
         summaryEl.innerHTML = `Customers get ${discountTxt}${minTxt} using code <strong style="font-family: monospace; color: #FF5C6A; background: rgba(255, 255, 255, 0.11); padding: 2px 6px; border-radius: 4px;">${code}</strong>${expTxt}.`;
     };
 
-    // Toggle No Expiry Checkbox
     window.toggleNoExpiry = function(isNever) {
         const inp = document.getElementById('couponExpiryInp');
         const note = document.getElementById('couponExpiryNote');
@@ -1760,31 +1954,28 @@ if (!empty($_GET['selected_id'])) {
         window.updateCouponLiveSummary();
     };
 
-    // 7. Open Create Coupon Modal
     window.openCreateCouponModal = function() {
         const form = document.getElementById('createCouponForm');
         if (form) form.reset();
 
         document.getElementById('modalCouponAction').value = 'create_coupon';
         document.getElementById('modalCouponId').value = '';
+        document.getElementById('modalCouponTitle').textContent = 'Create Discount Coupon';
+        document.getElementById('modalSubmitBtnText').textContent = 'Publish Coupon';
 
-        const title = document.getElementById('modalCouponTitle');
-        if (title) title.textContent = 'Create Discount Coupon';
-
-        const submitBtn = document.getElementById('modalSubmitBtnText');
-        if (submitBtn) submitBtn.textContent = 'Publish Coupon';
-
-        // Defaults
         window.autoGenCode();
         window.selectDiscountType('PERCENTAGE');
-        if (document.getElementById('modalDiscountValInput')) document.getElementById('modalDiscountValInput').value = '15';
-        if (document.getElementById('couponDescInp')) document.getElementById('couponDescInp').value = '';
-        if (document.getElementById('modalShowInCartYes')) document.getElementById('modalShowInCartYes').checked = true;
-        if (document.getElementById('couponMinCartInp')) document.getElementById('couponMinCartInp').value = '0';
-        if (document.getElementById('couponUsageLimitInp')) document.getElementById('couponUsageLimitInp').value = '0';
-        if (document.getElementById('couponPerCustomerLimit')) document.getElementById('couponPerCustomerLimit').checked = true;
-        if (document.getElementById('couponPerCustomerLimitVal')) document.getElementById('couponPerCustomerLimitVal').value = '1';
-        if (document.getElementById('couponStatusSelect')) document.getElementById('couponStatusSelect').value = 'ACTIVE';
+        document.getElementById('modalDiscountValInput').value = '15';
+        document.getElementById('couponMaxDiscInp').value = '0';
+        document.getElementById('couponNameInp').value = '';
+        document.getElementById('couponCampaignSelect').value = 'General Storewide Promotion';
+        document.getElementById('couponDescInp').value = '';
+        document.getElementById('modalShowInCartYes').checked = true;
+        document.getElementById('couponMinCartInp').value = '0';
+        document.getElementById('couponUsageLimitInp').value = '0';
+        document.getElementById('couponPerCustomerLimit').checked = true;
+        document.getElementById('couponPerCustomerLimitVal').value = '1';
+        document.getElementById('couponStatusSelect').value = 'ACTIVE';
 
         const noExpCb = document.getElementById('couponNoExpiryCb');
         if (noExpCb) {
@@ -1796,83 +1987,54 @@ if (!empty($_GET['selected_id'])) {
         document.getElementById('createCouponModal').style.display = 'flex';
     };
 
-    // 8. Open Edit Coupon Modal
     window.openEditCouponModal = function(id) {
         const coupon = window.COUPONS_DATA ? window.COUPONS_DATA[id] : null;
-        if (!coupon) {
-            console.warn('Coupon not found:', id);
-            return;
-        }
+        if (!coupon) return;
 
         const form = document.getElementById('createCouponForm');
         if (form) form.reset();
 
         document.getElementById('modalCouponAction').value = 'update_coupon';
         document.getElementById('modalCouponId').value = id;
+        document.getElementById('modalCouponTitle').textContent = 'Edit Discount Coupon';
+        document.getElementById('modalSubmitBtnText').textContent = 'Save Changes';
 
-        const title = document.getElementById('modalCouponTitle');
-        if (title) title.textContent = 'Edit Discount Coupon';
+        document.getElementById('couponCodeInp').value = coupon.code || '';
+        document.getElementById('couponNameInp').value = coupon.name || '';
+        document.getElementById('couponCampaignSelect').value = coupon.campaign_name || 'General Storewide Promotion';
+        document.getElementById('couponDescInp').value = coupon.description || '';
 
-        const submitBtn = document.getElementById('modalSubmitBtnText');
-        if (submitBtn) submitBtn.textContent = 'Save Changes';
-
-        // Populate fields
-        if (document.getElementById('couponCodeInp')) document.getElementById('couponCodeInp').value = coupon.code || '';
-        if (document.getElementById('couponNameInp')) document.getElementById('couponNameInp').value = coupon.name || '';
-        if (document.getElementById('couponDescInp')) document.getElementById('couponDescInp').value = coupon.description || '';
-        
         const showInCart = (coupon.show_in_cart !== undefined && coupon.show_in_cart !== null) ? parseInt(coupon.show_in_cart, 10) : 1;
-        if (showInCart === 1) {
-            if (document.getElementById('modalShowInCartYes')) document.getElementById('modalShowInCartYes').checked = true;
+        document.getElementById(showInCart === 1 ? 'modalShowInCartYes' : 'modalShowInCartNo').checked = true;
+
+        const dType = String(coupon.discount_type || 'PERCENTAGE').toUpperCase();
+        window.selectDiscountType(dType === 'FIXED' ? 'FIXED_AMOUNT' : dType);
+
+        if (dType === 'FIXED_AMOUNT' || dType === 'FIXED') {
+            document.getElementById('modalDiscountValInput').value = coupon.discount_value ? Math.round(coupon.discount_value / 100) : 0;
         } else {
-            if (document.getElementById('modalShowInCartNo')) document.getElementById('modalShowInCartNo').checked = true;
+            document.getElementById('modalDiscountValInput').value = coupon.discount_value || 0;
         }
 
-        if (document.getElementById('couponCampaignSelect')) {
-            document.getElementById('couponCampaignSelect').value = coupon.campaign_name || 'General Storewide Promotion';
-        }
+        document.getElementById('couponMaxDiscInp').value = Math.round((coupon.max_discount_amount || 0) / 100);
+        document.getElementById('couponMinCartInp').value = Math.round((coupon.minimum_order_amount || 0) / 100);
+        document.getElementById('couponUsageLimitInp').value = coupon.usage_limit || 0;
 
-        const dType = coupon.discount_type || 'PERCENTAGE';
-        window.selectDiscountType(dType);
-        if (document.getElementById('modalDiscountValInput')) {
-            if (dType === 'FIXED_AMOUNT' || dType === 'FIXED') {
-                document.getElementById('modalDiscountValInput').value = coupon.discount_value ? (coupon.discount_value / 100) : 0;
-            } else {
-                document.getElementById('modalDiscountValInput').value = coupon.discount_value || 0;
-            }
-        }
-
-        if (document.getElementById('couponMinCartInp')) {
-            document.getElementById('couponMinCartInp').value = coupon.minimum_order_rupees || 0;
-        }
-        if (document.getElementById('couponUsageLimitInp')) {
-            document.getElementById('couponUsageLimitInp').value = coupon.usage_limit || 0;
-        }
-
-        const perCust = parseInt(coupon.per_customer_limit || 1, 10);
-        const perCustCb = document.getElementById('couponPerCustomerLimit');
-        if (perCustCb) {
-            perCustCb.checked = perCust > 0;
-            document.getElementById('couponPerCustomerLimitVal').value = perCust > 0 ? '1' : '0';
-        }
+        const perCust = parseInt(coupon.per_customer_limit ?? 1, 10);
+        document.getElementById('couponPerCustomerLimit').checked = perCust > 0;
+        document.getElementById('couponPerCustomerLimitVal').value = perCust > 0 ? '1' : '0';
 
         const noExpCb = document.getElementById('couponNoExpiryCb');
-        const isNever = !coupon.expires_at || coupon.expires_at === '' || coupon.expires_at.startsWith('0000');
+        const isNever = !coupon.expires_at || coupon.expires_at === '' || String(coupon.expires_at).startsWith('0000');
         if (noExpCb) {
             noExpCb.checked = isNever;
             window.toggleNoExpiry(isNever);
         }
-
         if (!isNever && coupon.expires_at) {
-            const expDate = coupon.expires_at.split(' ')[0];
-            if (document.getElementById('couponExpiryInp')) {
-                document.getElementById('couponExpiryInp').value = expDate;
-            }
+            document.getElementById('couponExpiryInp').value = String(coupon.expires_at).split(' ')[0];
         }
 
-        if (document.getElementById('couponStatusSelect')) {
-            document.getElementById('couponStatusSelect').value = coupon.status || 'ACTIVE';
-        }
+        document.getElementById('couponStatusSelect').value = parseInt(coupon.is_active ?? 1, 10) === 1 ? 'ACTIVE' : 'INACTIVE';
 
         window.updateCouponLiveSummary();
         document.getElementById('createCouponModal').style.display = 'flex';
@@ -1882,92 +2044,70 @@ if (!empty($_GET['selected_id'])) {
         document.getElementById('createCouponModal').style.display = 'none';
     };
 
-    // 8.5 Select Coupon Row (Overview Card update)
-    window.selectCouponRow = function(id) {
+    // Bulk Selection & Actions
+    window.getSelectedCouponIds = function() {
+        return Array.from(document.querySelectorAll('.coupon-select-cb:checked')).map(cb => cb.value);
+    };
+
+    window.updateBulkSelectionState = function() {
+        const count = window.getSelectedCouponIds().length;
+        const lbl = document.getElementById('bulkBtnLabel');
+        if (lbl) lbl.textContent = count > 0 ? `Bulk Actions (${count})` : 'Bulk Actions';
+    };
+
+    window.toggleAllCouponCheckboxes = function(checked) {
         document.querySelectorAll('#couponsTable tbody tr.coupon-row').forEach(row => {
-            row.classList.toggle('selected-row', row.getAttribute('data-id') === id);
+            if (row.dataset.filteredOut !== '1') {
+                const cb = row.querySelector('.coupon-select-cb');
+                if (cb) cb.checked = checked;
+            }
         });
-        const c = window.COUPONS_DATA ? window.COUPONS_DATA[id] : null;
-        if (!c) return;
+        window.updateBulkSelectionState();
+    };
 
-        const ovCode = document.getElementById('ovCode');
-        if (ovCode) ovCode.textContent = c.code || '';
+    window.toggleBulkMenu = function(e) {
+        if (e) e.stopPropagation();
+        const menu = document.getElementById('bulkActionsDropdown');
+        if (menu) menu.style.display = (menu.style.display === 'block') ? 'none' : 'block';
+    };
 
-        const ovCampaign = document.getElementById('ovCampaign');
-        if (ovCampaign) ovCampaign.textContent = (c.campaign_name || 'General').split('•')[0];
-
-        const ovStatusBadge = document.getElementById('ovStatusBadge');
-        if (ovStatusBadge) {
-            const isExp = c.is_expired || (c.expires_at && new Date(c.expires_at) < new Date());
-            const st = isExp ? 'Expired' : (c.effective_status || c.status || (parseInt(c.is_active, 10) ? 'Active' : 'Inactive'));
-            const cls = (st === 'Active') ? 'badge-status-active' : (st === 'Expired') ? 'badge-status-expired' : 'badge-status-inactive';
-            const dotColor = (st === 'Active') ? '#22C55E' : (st === 'Expired') ? '#D97706' : '#A1A1AA';
-            ovStatusBadge.className = cls;
-            ovStatusBadge.innerHTML = `<span style="width: 5px; height: 5px; border-radius: 50%; background: ${dotColor};"></span> ${st}`;
+    window.bulkSetStatus = function(statusStr) {
+        const ids = window.getSelectedCouponIds();
+        if (!ids.length) {
+            window.showToast('Select at least one coupon first.');
+            return;
         }
+        document.getElementById('formActionVal').value = 'bulk_toggle';
+        document.getElementById('formIdsVal').value = ids.join(',');
+        document.getElementById('formActiveVal').value = (statusStr === 'ACTIVE') ? '1' : '0';
+        document.getElementById('actionForm').submit();
+    };
 
-        const ovType = document.getElementById('ovType');
-        if (ovType) {
-            const type = c.discount_type || 'PERCENTAGE';
-            const val = parseInt(c.discount_value || 0, 10);
-            if (type === 'PERCENTAGE') ovType.textContent = `Percentage (${val}% OFF)`;
-            else if (type === 'FIXED_AMOUNT' || type === 'FIXED') ovType.textContent = `Fixed Amount (₹${(val / 100).toLocaleString('en-IN')} OFF)`;
-            else if (type === 'FREE_SHIPPING') ovType.textContent = 'Free Standard Shipping';
-            else if (type === 'BUY_X_GET_Y') ovType.textContent = 'Buy 2 Get 1 Free';
-            else ovType.textContent = type;
+    window.bulkDeleteCoupons = function() {
+        const ids = window.getSelectedCouponIds();
+        if (!ids.length) {
+            window.showToast('Select at least one coupon first.');
+            return;
         }
-
-        const ovMin = document.getElementById('ovMin');
-        if (ovMin) {
-            const minRupees = Math.round((c.minimum_order_amount || 0) / 100);
-            ovMin.textContent = '₹' + minRupees.toLocaleString('en-IN');
-        }
-
-        const ovUsageCount = document.getElementById('ovUsageCount');
-        const ovProgressFill = document.getElementById('ovProgressFill');
-        const used = parseInt(c.usage_count || 0, 10);
-        const limit = parseInt(c.usage_limit || 0, 10);
-        if (ovUsageCount) {
-            ovUsageCount.textContent = `${used} / ${limit > 0 ? limit : '∞'}`;
-        }
-        if (ovProgressFill) {
-            const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : (used > 0 ? 100 : 0);
-            ovProgressFill.style.width = pct + '%';
-        }
-
-        const ovGiven = document.getElementById('ovGiven');
-        if (ovGiven) {
-            const given = Math.round((c.discount_given_amount || 0) / 100);
-            ovGiven.textContent = '₹' + given.toLocaleString('en-IN');
-        }
-
-        const ovExpiry = document.getElementById('ovExpiry');
-        if (ovExpiry) {
-            ovExpiry.textContent = c.expires_at ? new Date(c.expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Never';
-        }
-
-        const ovToggleInput = document.getElementById('ovToggleInput');
-        if (ovToggleInput) {
-            ovToggleInput.checked = !!parseInt(c.is_active, 10);
-            ovToggleInput.onchange = function() { window.toggleCouponStatus(c.id, this.checked ? 1 : 0); };
+        if (confirm(`Delete ${ids.length} selected coupon(s)? This cannot be undone.`)) {
+            document.getElementById('formActionVal').value = 'bulk_delete';
+            document.getElementById('formIdsVal').value = ids.join(',');
+            document.getElementById('actionForm').submit();
         }
     };
 
-    // 8.6 Renew Coupon Action
     window.renewCouponAction = function(id) {
         document.getElementById('formActionVal').value = 'renew_coupon';
         document.getElementById('formIdVal').value = id;
         document.getElementById('actionForm').submit();
     };
 
-    // 9. Row Actions Dropdown Toggle
     window.toggleRowMenu = function(id, e) {
         if (window.NutronyxDropdown) {
             window.NutronyxDropdown.toggle('rowMenu_' + id, e);
         }
     };
 
-    // 10. Toggle coupon active/inactive
     window.toggleCouponStatus = function(id, activeState) {
         document.getElementById('formActionVal').value = 'toggle_active';
         document.getElementById('formIdVal').value = id;
@@ -1975,14 +2115,12 @@ if (!empty($_GET['selected_id'])) {
         document.getElementById('actionForm').submit();
     };
 
-    // 11. Duplicate coupon
     window.duplicateCouponAction = function(id) {
         document.getElementById('formActionVal').value = 'duplicate_coupon';
         document.getElementById('formIdVal').value = id;
         document.getElementById('actionForm').submit();
     };
 
-    // 12. Delete coupon
     window.deleteCouponAction = function(id, code) {
         if (confirm('Are you sure you want to delete coupon "' + code + '"?')) {
             document.getElementById('formActionVal').value = 'delete_coupon';
@@ -1991,78 +2129,177 @@ if (!empty($_GET['selected_id'])) {
         }
     };
 
-    // 13. Details Drawer
     window.openCouponDetailsDrawer = function(id) {
         const coupon = window.COUPONS_DATA ? window.COUPONS_DATA[id] : null;
         if (!coupon) return;
 
-        const code = coupon.code;
-        const campaign = coupon.campaign_name || 'General Promotion';
-        const type = coupon.discount_type || 'PERCENTAGE';
-        const status = coupon.status || 'ACTIVE';
+        const code = String(coupon.code || '').toUpperCase();
+        const campaign = coupon.campaign_name || 'General Storewide Promotion';
+        const benefit = window.formatBenefitText(coupon);
+        const status = String(coupon.effective_status || coupon.status || 'ACTIVE').toUpperCase();
+        const minR = Math.round((coupon.minimum_order_amount || 0) / 100);
+        const used = parseInt(coupon.usage_count || 0, 10);
+        const limit = parseInt(coupon.usage_limit || 0, 10);
+        const discGiven = Math.round((coupon.discount_given_amount || 0) / 100);
+        const revGen = Math.round((coupon.revenue_generated_amount || 0) / 100);
+        const expText = coupon.expires_at ? new Date(coupon.expires_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'Never Expires';
+        const shareUrl = window.buildShareUrl(code);
 
         document.getElementById('drawerTitle').textContent = 'Coupon: ' + code;
-        document.getElementById('drawerSub').textContent = 'Campaign: ' + campaign;
+        document.getElementById('drawerSub').textContent = (coupon.name || code) + ' • ' + campaign;
         document.getElementById('drawerBody').innerHTML = `
-            <div style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 10px; padding: 16px; margin-bottom: 16px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 16px; font-weight: 800; font-family: monospace;">${code}</span>
+            <div style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 12px; padding: 16px; margin-bottom: 16px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <span style="font-size: 18px; font-weight: 800; font-family: monospace; color: #FFFFFF;">${code}</span>
                     <span class="badge-status-active">${status}</span>
                 </div>
-                <div style="font-size: 12.5px; color: #D4D4D8;">Discount Type: <strong>${type}</strong></div>
-                <div style="font-size: 12.5px; color: #D4D4D8; margin-top: 4px;">Associated Campaign: <strong>${campaign}</strong></div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12.5px; color: #D4D4D8;">
+                    <div>Benefit: <strong style="color:#FFFFFF;">${benefit}</strong></div>
+                    <div>Min. Order: <strong style="color:#FFFFFF;">${minR > 0 ? '₹' + minR.toLocaleString('en-IN') : 'None'}</strong></div>
+                    <div>Redemptions: <strong style="color:#FFFFFF;">${used} / ${limit > 0 ? limit : '∞'}</strong></div>
+                    <div>Expiry: <strong style="color:#FFFFFF;">${expText}</strong></div>
+                    <div>Discount Given: <strong style="color:#FF5C6A;">₹${discGiven.toLocaleString('en-IN')}</strong></div>
+                    <div>Revenue Generated: <strong style="color:#4ADE80;">₹${revGen.toLocaleString('en-IN')}</strong></div>
+                </div>
             </div>
-            <h4 style="font-size: 13px; font-weight: 700; color: #FFFFFF; margin: 16px 0 8px 0;">Checkout Integration Code</h4>
-            <div style="background: #141418; color: #22C55E; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 12px;">
-                https://probirdsports.com/apply-coupon.php?code=${encodeURIComponent(code)}
+            <h4 style="font-size: 12.5px; font-weight: 700; color: #FFFFFF; margin: 14px 0 8px 0;">Shareable Auto-Apply URL</h4>
+            <div style="background: #141418; color: #4ADE80; padding: 11px 12px; border-radius: 8px; font-family: monospace; font-size: 12px; border: 1px solid rgba(255,255,255,0.1); word-break: break-all;">
+                ${shareUrl}
             </div>
-            <div style="margin-top: 18px; display: flex; gap: 8px;">
-                <button type="button" class="btn-header-secondary" onclick="window.copyToClipboard('${code}')">Copy Promo Code</button>
-                <button type="button" class="btn-header-secondary" onclick="window.shareCouponLink('${code}')">Copy Share Link</button>
+            <div style="margin-top: 16px; display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn-header-primary" onclick="document.getElementById('couponDetailsDrawer').style.display='none'; window.openShareCouponModal('${id}')">Open Share Kit</button>
+                <button type="button" class="btn-header-secondary" onclick="window.copyToClipboard('${code}')">Copy Code</button>
+                <button type="button" class="btn-header-secondary" onclick="document.getElementById('couponDetailsDrawer').style.display='none'; window.openEditCouponModal('${id}')">Edit Coupon</button>
             </div>
         `;
         document.getElementById('couponDetailsDrawer').style.display = 'flex';
     };
 
-    // 14. Filter table live
+    window.setQuickFilter = function(mode, btn) {
+        window.COUPON_PAGINATION.quickTab = mode;
+        window.COUPON_PAGINATION.page = 1;
+        document.querySelectorAll('.promo-quick-tab').forEach(b => b.classList.remove('active'));
+        if (btn) btn.classList.add('active');
+
+        const stSel = document.getElementById('filterStatus');
+        const visSel = document.getElementById('filterVisibility');
+        if (mode === 'SECRET') {
+            if (stSel) stSel.value = 'ALL';
+            if (visSel) visSel.value = 'SECRET';
+        } else {
+            if (visSel) visSel.value = 'ALL';
+            if (stSel) stSel.value = mode;
+        }
+        window.filterCouponsTable();
+    };
+
     window.filterCouponsTable = function() {
         const q = (document.getElementById('couponSearchInp')?.value || '').toLowerCase().trim();
         const st = (document.getElementById('filterStatus')?.value || 'ALL');
         const tp = (document.getElementById('filterType')?.value || 'ALL');
+        const vis = (document.getElementById('filterVisibility')?.value || 'ALL');
         const cp = (document.getElementById('filterCampaign')?.value || 'ALL').toLowerCase();
 
         document.querySelectorAll('#couponsTable tbody tr.coupon-row').forEach(row => {
             const code = (row.getAttribute('data-code') || '').toLowerCase();
+            const name = (row.getAttribute('data-name') || '').toLowerCase();
+            const desc = (row.getAttribute('data-desc') || '').toLowerCase();
             const camp = (row.getAttribute('data-campaign') || '').toLowerCase();
             const rType = row.getAttribute('data-type') || '';
+            const rVis = row.getAttribute('data-visibility') || 'CART';
             const rStatus = row.getAttribute('data-status') || '';
 
-            const matchQ = !q || code.includes(q) || camp.includes(q);
+            const matchQ = !q || code.includes(q) || name.includes(q) || desc.includes(q) || camp.includes(q);
             const matchSt = (st === 'ALL') || (rStatus === st);
             const matchTp = (tp === 'ALL') || (rType === tp);
+            const matchVis = (vis === 'ALL') || (rVis === vis);
             const matchCp = (cp === 'all') || camp.includes(cp);
 
-            if (matchQ && matchSt && matchTp && matchCp) {
-                row.style.display = '';
-            } else {
-                row.style.display = 'none';
-            }
+            row.dataset.filteredOut = (matchQ && matchSt && matchTp && matchVis && matchCp) ? '0' : '1';
         });
+
+        window.COUPON_PAGINATION.page = 1;
+        window.renderCouponsPagination();
+    };
+
+    window.changeCouponsPerPage = function(val) {
+        window.COUPON_PAGINATION.perPage = parseInt(val, 10) || 10;
+        window.COUPON_PAGINATION.page = 1;
+        window.renderCouponsPagination();
+    };
+
+    window.goToCouponsPage = function(p) {
+        window.COUPON_PAGINATION.page = p;
+        window.renderCouponsPagination();
+    };
+
+    window.renderCouponsPagination = function() {
+        const allRows = Array.from(document.querySelectorAll('#couponsTable tbody tr.coupon-row'));
+        const matchingRows = allRows.filter(r => r.dataset.filteredOut !== '1');
+        const total = matchingRows.length;
+        const perPage = window.COUPON_PAGINATION.perPage;
+        const totalPages = Math.max(1, Math.ceil(total / perPage));
+        let page = Math.min(Math.max(1, window.COUPON_PAGINATION.page), totalPages);
+        window.COUPON_PAGINATION.page = page;
+
+        const startIdx = (page - 1) * perPage;
+        const endIdx = startIdx + perPage;
+
+        allRows.forEach(r => { r.style.display = 'none'; });
+        matchingRows.slice(startIdx, endIdx).forEach(r => { r.style.display = ''; });
+
+        const emptyEl = document.getElementById('couponsEmptyState');
+        if (emptyEl) emptyEl.style.display = (total === 0) ? 'block' : 'none';
+
+        const showingEl = document.getElementById('couponsShowingText');
+        if (showingEl) {
+            showingEl.textContent = total === 0
+                ? 'Showing 0 coupons'
+                : `Showing ${startIdx + 1}–${Math.min(endIdx, total)} of ${total} ${total === 1 ? 'coupon' : 'coupons'}`;
+        }
+
+        const ctrlEl = document.getElementById('couponsPaginationControls');
+        if (ctrlEl) {
+            let html = `<button type="button" class="btn-header-secondary" style="padding: 4px 9px; font-size: 11px; ${page <= 1 ? 'opacity:0.45;cursor:default;' : ''}" ${page <= 1 ? 'disabled' : `onclick="window.goToCouponsPage(${page - 1})"`}>&lt;</button>`;
+            for (let i = 1; i <= totalPages; i++) {
+                const cls = (i === page) ? 'btn-header-primary' : 'btn-header-secondary';
+                html += `<button type="button" class="${cls}" style="padding: 4px 10px; font-size: 11px;" onclick="window.goToCouponsPage(${i})">${i}</button>`;
+            }
+            html += `<button type="button" class="btn-header-secondary" style="padding: 4px 9px; font-size: 11px; ${page >= totalPages ? 'opacity:0.45;cursor:default;' : ''}" ${page >= totalPages ? 'disabled' : `onclick="window.goToCouponsPage(${page + 1})"`}>&gt;</button>`;
+            ctrlEl.innerHTML = html;
+        }
     };
 
     window.resetCouponFilters = function() {
         if (document.getElementById('couponSearchInp')) document.getElementById('couponSearchInp').value = '';
         if (document.getElementById('filterStatus')) document.getElementById('filterStatus').value = 'ALL';
         if (document.getElementById('filterType')) document.getElementById('filterType').value = 'ALL';
+        if (document.getElementById('filterVisibility')) document.getElementById('filterVisibility').value = 'ALL';
         if (document.getElementById('filterCampaign')) document.getElementById('filterCampaign').value = 'ALL';
+        document.querySelectorAll('.promo-quick-tab').forEach(b => b.classList.toggle('active', b.dataset.quick === 'ALL'));
         window.filterCouponsTable();
     };
 
-    // 15. Export CSV
     window.exportCouponsCSV = function() {
-        let csv = 'Coupon Code,Campaign,Discount Type,Status\n';
-        document.querySelectorAll('#couponsTable tbody tr.coupon-row').forEach(row => {
-            csv += `"${row.getAttribute('data-code')}","${row.getAttribute('data-campaign')}","${row.getAttribute('data-type')}","${row.getAttribute('data-status')}"\n`;
+        const esc = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+        let csv = 'Code,Title,Campaign,Type,Benefit,Min Order (INR),Redemptions,Limit,Discount Given (INR),Expiry,Status,Shareable Link\n';
+        Object.values(window.COUPONS_DATA || {}).forEach(c => {
+            const minR = Math.round((c.minimum_order_amount || 0) / 100);
+            const givenR = Math.round((c.discount_given_amount || 0) / 100);
+            csv += [
+                esc(c.code),
+                esc(c.name || ''),
+                esc(c.campaign_name || ''),
+                esc(c.discount_type),
+                esc(window.formatBenefitText(c)),
+                esc(minR),
+                esc(c.usage_count || 0),
+                esc(c.usage_limit || 'Unlimited'),
+                esc(givenR),
+                esc(c.expires_at || 'Never'),
+                esc(c.effective_status || c.status || ''),
+                esc(window.buildShareUrl(c.code || ''))
+            ].join(',') + '\n';
         });
         const blob = new Blob([csv], { type: 'text/csv' });
         const url = window.URL.createObjectURL(blob);
@@ -2073,20 +2310,19 @@ if (!empty($_GET['selected_id'])) {
         window.showToast('Exported coupons CSV.');
     };
 
-    // Global Document Click Listener for Action Menus
     document.addEventListener('click', function(e) {
         if (!e.target.closest('.action-dropdown-wrap')) {
             document.querySelectorAll('.action-dropdown-menu.show').forEach(m => m.classList.remove('show'));
         }
         const bd = document.getElementById('bulkActionsDropdown');
-        if (bd && !e.target.closest('#bulkActionsDropdown') && !e.target.closest('button[onclick*="toggleBulkMenu"]')) {
+        if (bd && !e.target.closest('#bulkActionsDropdown') && !e.target.closest('#bulkActionsBtn')) {
             bd.style.display = 'none';
         }
     });
 
-    // Auto-initialize summary on load
     document.addEventListener('DOMContentLoaded', function() {
         window.updateCouponLiveSummary();
+        window.renderCouponsPagination();
     });
     </script>
     <script src="../assets/js/admin.js?v=<?= filemtime(__DIR__ . '/../assets/js/admin.js') ?>"></script>

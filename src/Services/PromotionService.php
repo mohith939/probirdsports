@@ -112,13 +112,20 @@ class PromotionService
 
         $now = time();
         foreach ($rows as &$r) {
-            $r['is_expired'] = (!empty($r['expires_at']) && strtotime($r['expires_at']) < $now);
+            $expTs = !empty($r['expires_at']) ? strtotime((string)$r['expires_at']) : false;
+            $r['is_expired'] = ($expTs !== false && $expTs < $now);
+            $limit = (int)($r['usage_limit'] ?? 0);
+            $used = (int)($r['usage_count'] ?? 0);
+            $r['is_exhausted'] = ($limit > 0 && $used >= $limit);
+
             if ($r['is_expired']) {
                 $r['effective_status'] = 'EXPIRED';
             } elseif (empty($r['is_active'])) {
                 $r['effective_status'] = 'INACTIVE';
+            } elseif ($r['is_exhausted']) {
+                $r['effective_status'] = 'EXHAUSTED';
             } else {
-                $r['effective_status'] = strtoupper($r['status'] ?? 'ACTIVE');
+                $r['effective_status'] = strtoupper((string)($r['status'] ?? 'ACTIVE'));
             }
         }
         unset($r);
@@ -220,7 +227,8 @@ class PromotionService
         $desc = trim($data['description'] ?? '');
         $status = strtoupper(trim($data['status'] ?? 'ACTIVE'));
         $isActive = ($status === 'ACTIVE' || $status === 'SCHEDULED') ? 1 : 0;
-        $minRupees = (int)($data['minimum_order_rupees'] ?? 0);
+        $minRupees = max(0, (int)($data['minimum_order_rupees'] ?? 0));
+        $maxDiscRupees = max(0, (int)($data['max_discount_rupees'] ?? 0));
         $showInCart = isset($data['show_in_cart']) ? (int)$data['show_in_cart'] : 1;
         
         $rawExp = trim((string)($data['expires_at'] ?? ''));
@@ -232,10 +240,10 @@ class PromotionService
         $stmt = $db->prepare("
             INSERT INTO promotions (
                 id, website_id, code, name, campaign_name, description, discount_type, discount_value,
-                minimum_order_amount, usage_limit, per_customer_limit, status, is_active, expires_at, show_in_cart, created_at
+                max_discount_amount, minimum_order_amount, usage_limit, per_customer_limit, status, is_active, expires_at, show_in_cart, created_at
             ) VALUES (
                 :id, :wid, :code, :name, :campaign, :desc, :type, :val,
-                :min, :limit, :per_cust, :st, :act, :exp, :sic, CURRENT_TIMESTAMP
+                :maxd, :min, :limit, :per_cust, :st, :act, :exp, :sic, CURRENT_TIMESTAMP
             )
         ");
         $stmt->execute([
@@ -247,8 +255,9 @@ class PromotionService
             ':desc' => $desc,
             ':type' => $type,
             ':val' => $discountValue,
+            ':maxd' => $maxDiscRupees * 100,
             ':min' => $minRupees * 100,
-            ':limit' => (int)($data['usage_limit'] ?? 500),
+            ':limit' => max(0, (int)($data['usage_limit'] ?? 0)),
             ':per_cust' => $perCustomerLimit,
             ':st' => $status,
             ':act' => $isActive,
@@ -269,10 +278,14 @@ class PromotionService
         $code = strtoupper(trim($data['code'] ?? ''));
         $type = strtoupper(trim($data['discount_type'] ?? 'PERCENTAGE'));
         $val = (int)($data['discount_value'] ?? 0);
-        if ($type === 'FIXED_AMOUNT') {
+        if (in_array($type, ['FIXED', 'FIXED_AMOUNT'], true)) {
+            $type = 'FIXED_AMOUNT';
             $val = (int)($val * 100);
+        } elseif ($type === 'FREE_SHIPPING') {
+            $val = 0;
         }
 
+        $maxDiscRupees = max(0, (int)($data['max_discount_rupees'] ?? 0));
         $showInCart = isset($data['show_in_cart']) ? (int)$data['show_in_cart'] : 1;
         $desc = isset($data['description']) ? trim($data['description']) : null;
 
@@ -290,6 +303,7 @@ class PromotionService
                 description = CASE WHEN :has_desc = 1 THEN :desc ELSE description END,
                 discount_type = :type,
                 discount_value = :val,
+                max_discount_amount = :maxd,
                 minimum_order_amount = :min,
                 usage_limit = :limit,
                 per_customer_limit = :per_cust,
@@ -301,18 +315,19 @@ class PromotionService
         ");
 
         $status = strtoupper($data['status'] ?? 'ACTIVE');
-        $isActive = ($status === 'ACTIVE') ? 1 : 0;
+        $isActive = ($status === 'ACTIVE' || $status === 'SCHEDULED') ? 1 : 0;
 
         return $stmt->execute([
             ':code' => !empty($code) ? $code : null,
-            ':name' => $data['name'] ?? null,
-            ':campaign' => $data['campaign_name'] ?? null,
+            ':name' => !empty($data['name']) ? trim((string)$data['name']) : null,
+            ':campaign' => !empty($data['campaign_name']) ? trim((string)$data['campaign_name']) : null,
             ':has_desc' => isset($data['description']) ? 1 : 0,
             ':desc' => $desc,
             ':type' => $type,
             ':val' => $val,
-            ':min' => (int)($data['minimum_order_rupees'] ?? 0) * 100,
-            ':limit' => (int)($data['usage_limit'] ?? 500),
+            ':maxd' => $maxDiscRupees * 100,
+            ':min' => max(0, (int)($data['minimum_order_rupees'] ?? 0)) * 100,
+            ':limit' => max(0, (int)($data['usage_limit'] ?? 0)),
             ':per_cust' => (int)($data['per_customer_limit'] ?? 1),
             ':st' => $status,
             ':act' => $isActive,
@@ -378,10 +393,10 @@ class PromotionService
         $ins = $db->prepare("
             INSERT INTO promotions (
                 id, website_id, code, name, campaign_name, description, discount_type, discount_value,
-                minimum_order_amount, usage_limit, per_customer_limit, status, is_active, expires_at, created_at
+                max_discount_amount, minimum_order_amount, usage_limit, per_customer_limit, status, is_active, expires_at, show_in_cart, created_at
             ) VALUES (
                 :id, :wid, :code, :name, :campaign, :desc, :type, :val,
-                :min, :limit, :per_cust, 'ACTIVE', 1, :exp, CURRENT_TIMESTAMP
+                :maxd, :min, :limit, :per_cust, 'ACTIVE', 1, :exp, :sic, CURRENT_TIMESTAMP
             )
         ");
 
@@ -389,15 +404,17 @@ class PromotionService
             ':id' => $newId,
             ':wid' => $wid,
             ':code' => $newCode,
-            ':name' => ($orig['name'] ?? $orig['code']) . ' (Copy)',
+            ':name' => ($orig['name'] ?: $orig['code']) . ' (Copy)',
             ':campaign' => $orig['campaign_name'] ?? 'General Campaign',
             ':desc' => $orig['description'] ?? '',
             ':type' => $orig['discount_type'],
             ':val' => $orig['discount_value'],
+            ':maxd' => (int)($orig['max_discount_amount'] ?? 0),
             ':min' => $orig['minimum_order_amount'],
             ':limit' => $orig['usage_limit'],
             ':per_cust' => $orig['per_customer_limit'],
-            ':exp' => $orig['expires_at']
+            ':exp' => $orig['expires_at'],
+            ':sic' => (int)($orig['show_in_cart'] ?? 1)
         ]);
 
         return $newId;
@@ -422,6 +439,39 @@ class PromotionService
         return $res;
     }
 
+    public static function bulkToggle(array $ids, int $active): int
+    {
+        self::ensureTables();
+        $cleanIds = array_values(array_filter(array_map('trim', $ids)));
+        if (empty($cleanIds)) return 0;
+
+        $db = Database::getConnection();
+        $wid = Context::getWebsiteId();
+        $status = ($active === 1) ? 'ACTIVE' : 'INACTIVE';
+        $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
+        $stmt = $db->prepare("UPDATE promotions SET is_active = ?, status = ? WHERE website_id = ? AND id IN ({$placeholders})");
+        $stmt->execute(array_merge([$active, $status, $wid], $cleanIds));
+        $count = $stmt->rowCount();
+        AuditService::log('promotion.bulk_toggle', 'promotion', implode(',', $cleanIds), "Bulk set {$count} coupon(s) to {$status}");
+        return $count;
+    }
+
+    public static function bulkDelete(array $ids): int
+    {
+        self::ensureTables();
+        $cleanIds = array_values(array_filter(array_map('trim', $ids)));
+        if (empty($cleanIds)) return 0;
+
+        $db = Database::getConnection();
+        $wid = Context::getWebsiteId();
+        $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
+        $stmt = $db->prepare("DELETE FROM promotions WHERE website_id = ? AND id IN ({$placeholders})");
+        $stmt->execute(array_merge([$wid], $cleanIds));
+        $count = $stmt->rowCount();
+        AuditService::log('promotion.bulk_delete', 'promotion', implode(',', $cleanIds), "Bulk deleted {$count} coupon(s)");
+        return $count;
+    }
+
     public static function validateCoupon(string $code, int $subtotalPaise = 0, ?string $customerPhone = null): array
     {
         self::ensureTables();
@@ -437,7 +487,11 @@ class PromotionService
         }
 
         if (empty($promo['is_active'])) {
-            return ['valid' => false, 'error' => 'This coupon is currently inactive or expired.'];
+            return ['valid' => false, 'error' => 'This coupon is currently inactive.'];
+        }
+
+        if (!empty($promo['expires_at']) && strtotime((string)$promo['expires_at']) < time()) {
+            return ['valid' => false, 'error' => 'This coupon has expired.'];
         }
 
         if (!empty($promo['usage_limit']) && (int)$promo['usage_count'] >= (int)$promo['usage_limit']) {
@@ -449,17 +503,32 @@ class PromotionService
             return ['valid' => false, 'error' => "Minimum order of ₹{$minRupees} required to apply this coupon."];
         }
 
-        // Per-customer usage check if customer phone or account is specified
+        // Per-customer usage check scoped specifically to this coupon code
         $perCustomerLimit = (int)($promo['per_customer_limit'] ?? 1);
         if ($perCustomerLimit > 0 && !empty($customerPhone)) {
             $phoneClean = preg_replace('/[^0-9]/', '', $customerPhone);
             $cStmt = $db->prepare("
-                SELECT COUNT(*) FROM orders 
-                WHERE website_id = :wid 
-                  AND (shipping_phone = :phone OR shipping_phone = :pclean)
+                SELECT COUNT(*) FROM coupon_redemptions
+                WHERE website_id = :wid
+                  AND UPPER(coupon_code) = UPPER(:code)
+                  AND (customer_phone = :phone OR customer_phone = :pclean)
             ");
-            $cStmt->execute([':wid' => $wid, ':phone' => $customerPhone, ':pclean' => $phoneClean]);
+            $cStmt->execute([':wid' => $wid, ':code' => $code, ':phone' => $customerPhone, ':pclean' => $phoneClean]);
             $usedCount = (int)$cStmt->fetchColumn();
+
+            if ($usedCount === 0) {
+                // Fallback check against orders table with coupon_code in case older orders weren't logged in coupon_redemptions
+                try {
+                    $oStmt = $db->prepare("
+                        SELECT COUNT(*) FROM orders
+                        WHERE website_id = :wid
+                          AND UPPER(COALESCE(coupon_code, '')) = UPPER(:code)
+                          AND (shipping_phone = :phone OR shipping_phone = :pclean)
+                    ");
+                    $oStmt->execute([':wid' => $wid, ':code' => $code, ':phone' => $customerPhone, ':pclean' => $phoneClean]);
+                    $usedCount = (int)$oStmt->fetchColumn();
+                } catch (\Throwable $ignore) {}
+            }
 
             if ($usedCount >= $perCustomerLimit) {
                 return ['valid' => false, 'error' => "You have already reached the maximum usage limit ({$perCustomerLimit}x) for this coupon."];
@@ -471,10 +540,17 @@ class PromotionService
         if ($promo['discount_type'] === 'PERCENTAGE') {
             $pct = (int)$promo['discount_value'];
             $discountAmount = (int)round(($subtotalPaise * $pct) / 100);
+            $maxPaise = (int)($promo['max_discount_amount'] ?? 0);
+            if ($maxPaise > 0) {
+                $discountAmount = min($discountAmount, $maxPaise);
+            }
         } elseif ($promo['discount_type'] === 'FREE_SHIPPING') {
             $discountAmount = 0; // Free shipping waives delivery fee, does not discount product prices
         } else {
             $discountAmount = (int)$promo['discount_value'];
+        }
+        if ($subtotalPaise > 0) {
+            $discountAmount = max(0, min($subtotalPaise, $discountAmount));
         }
 
         return [

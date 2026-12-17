@@ -10,6 +10,9 @@ RewriteRule ^(storage|config|src|\.git|\.github)(/|$) - [F,L]
 # Product clean slug URL: /product/<slug> -> product.php?slug=<slug>
 RewriteRule ^product/([^/]+)/?$ product.php?slug=$1 [L,QSA]
 
+# Shareable coupon clean URL: /coupon/<CODE> -> apply-coupon.php?code=<CODE>
+RewriteRule ^coupon/([^/]+)/?$ apply-coupon.php?code=$1 [L,QSA]
+
 # Extensionless PHP URLs (e.g. /shop -> shop.php, /about -> about.php)
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME} !-f
