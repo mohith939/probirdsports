@@ -39,6 +39,8 @@ jobs:
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
           server-dir: ${{ steps.ftp_dir.outputs.dir }}
+          protocol: ftp
+          timeout: 120000
           exclude: |
             **/.git*
             **/.git*/**
