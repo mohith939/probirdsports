@@ -552,7 +552,7 @@ $page = $pageNum;
                                     <!-- Category Pill -->
                                     <td>
                                         <span class="category-badge-pill">
-                                            <?= htmlspecialchars($p['category_name'] ?? 'Health Blends') ?>
+                                            <?= htmlspecialchars($p['category_name'] ?? 'Sports Equipment') ?>
                                         </span>
                                     </td>
 

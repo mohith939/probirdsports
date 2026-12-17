@@ -441,7 +441,7 @@ class ProductService
             ':pos' => (isset($data['position']) && (int)$data['position'] > 0)
                 ? (int)$data['position']
                 : ((int)$db->query("SELECT COALESCE(MAX(position), 0) + 1 FROM products WHERE website_id = " . $db->quote($websiteId))->fetchColumn()),
-            ':badge' => !empty($data['badge']) ? trim($data['badge']) : '100% Natural Ingredients',
+            ':badge' => !empty($data['badge']) ? trim($data['badge']) : 'Pro-Grade Equipment',
             ':gallery_json' => $galleryJson,
         ]);
 
@@ -590,7 +590,7 @@ class ProductService
             ':pos' => (isset($data['position']) && (int)$data['position'] > 0)
                 ? (int)$data['position']
                 : ((int)$db->query("SELECT COALESCE(MAX(position), 0) + 1 FROM products WHERE website_id = " . $db->quote($websiteId))->fetchColumn()),
-            ':badge' => !empty($data['badge']) ? trim($data['badge']) : '100% Natural Ingredients',
+            ':badge' => !empty($data['badge']) ? trim($data['badge']) : 'Pro-Grade Equipment',
             ':gallery_json' => $galleryJsonUpd,
         ]);
 
