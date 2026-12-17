@@ -47,8 +47,8 @@ jobs:
           set net:timeout 30
           set net:max-retries 3
           mirror --reverse --verbose --only-newer --parallel=4 \
-            --exclude-glob ".git*" --exclude-glob ".github*" \
-            --exclude "^storage/" --exclude-glob ".env" --exclude-glob "*.zip" --exclude-glob ".DS_Store" \
+            --exclude "^\.git" --exclude "^\.github" \
+            --exclude "^storage/" --exclude "^\.env$" --exclude "\.zip$" --exclude "\.DS_Store$" \
             ./ "$FTP_DIR"
           bye
           EOF
