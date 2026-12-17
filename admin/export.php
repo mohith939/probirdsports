@@ -233,7 +233,7 @@ if ($type === 'customers') {
             $sku = !empty($it['sku']) ? " [SKU: {$it['sku']}]" : "";
             $itemsList[] = "{$qty}x {$itemTitle}{$sku}";
         }
-        $productsStr = !empty($itemsList) ? implode('; ', $itemsList) : 'Pure Botanical Formulations';
+        $productsStr = !empty($itemsList) ? implode('; ', $itemsList) : 'Sports Equipment Order';
 
         writeCsvLine($output, [
             $o['order_number'],

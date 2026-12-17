@@ -84,7 +84,22 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['action']) && 
     }
 }
 
-// Handle CSV Export
+// Handle CSV Export (Filtered vs Selected/All)
+if (isset($_GET['export']) && $_GET['export'] === 'filtered_csv') {
+    $allFiltered = InventoryService::getInventoryList(
+        trim($_GET['search'] ?? ''),
+        $_GET['category'] ?? null,
+        $_GET['stock_status'] ?? null,
+        $_GET['stock_health'] ?? null,
+        $_GET['tab'] ?? 'all',
+        1,
+        5000
+    );
+    $filteredIds = array_column($allFiltered['items'] ?? [], 'variant_id');
+    InventoryService::exportInventoryCsv(!empty($filteredIds) ? $filteredIds : ['__none__']);
+    exit;
+}
+
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     $selectedIds = !empty($_GET['ids']) ? explode(',', $_GET['ids']) : null;
     InventoryService::exportInventoryCsv($selectedIds);
@@ -133,7 +148,7 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261209_pb">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261217_pb4">
 </head>
 <body class="admin-body inventory-page-layout">
 
@@ -161,43 +176,60 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
             <!-- Page Header (Matching Mockup) -->
             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap; gap: 16px;">
                 <div>
-                    <h1 style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 28px; font-weight: 700; color: #FFFFFF; margin: 0; letter-spacing: -0.02em;">Inventory & Stock</h1>
+                    <h1 style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 28px; font-weight: 700; color: #FFFFFF; margin: 0; letter-spacing: -0.02em;">Inventory &amp; Stock</h1>
                     <p style="font-size: 13.5px; color: #A1A1AA; margin-top: 4px; margin-bottom: 0;">Track stock levels, manage adjustments, and keep your inventory accurate.</p>
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="btn-emerald-outline" onclick="openBulkReconcileFromSelection()" style="height: 38px; padding: 0 14px; font-size: 13px;">
+                        <span>Reconcile Count</span>
+                    </button>
+                    <button type="button" class="btn-emerald-outline" onclick="openReportsModal()" style="height: 38px; padding: 0 14px; font-size: 13px;">
+                        <span>Stock Reports</span>
+                    </button>
+                    <button type="button" class="btn-emerald-brand" onclick="openAdjustModal('')" style="height: 38px; padding: 0 14px; font-size: 13px;">
+                        <span>+ Adjust Stock</span>
+                    </button>
                 </div>
             </div>
 
-            <!-- Tab Navigation Bar (Matching Mockup) -->
+            <!-- Tab Navigation Bar -->
+            <?php
+            $invTabBaseQuery = ($search !== '' ? '&search=' . urlencode($search) : '')
+                . (!empty($category) ? '&category=' . urlencode($category) : '')
+                . '&per_page=' . (int)$perPage;
+            ?>
             <div class="order-tabs-bar" style="margin-bottom: 16px;">
-                <a href="?tab=all" class="order-tab-btn <?= ($tab === 'all' || empty($tab)) ? 'active' : '' ?>">
+                <a href="?tab=all<?= $invTabBaseQuery ?>" class="order-tab-btn <?= ($tab === 'all' || empty($tab)) ? 'active' : '' ?>">
                     <span>All Inventory</span>
                     <span class="order-tab-counter"><?= $tabCounts['all'] ?></span>
                 </a>
-                <a href="?tab=low_stock" class="order-tab-btn <?= ($tab === 'low_stock') ? 'active' : '' ?>">
+                <a href="?tab=low_stock<?= $invTabBaseQuery ?>" class="order-tab-btn <?= ($tab === 'low_stock') ? 'active' : '' ?>">
                     <span>Low Stock</span>
                     <span class="order-tab-counter" style="background: rgba(245, 158, 11, 0.16); color: #FBBF24;"><?= $tabCounts['low_stock'] ?></span>
                 </a>
-                <a href="?tab=out_of_stock" class="order-tab-btn <?= ($tab === 'out_of_stock') ? 'active' : '' ?>">
+                <a href="?tab=out_of_stock<?= $invTabBaseQuery ?>" class="order-tab-btn <?= ($tab === 'out_of_stock') ? 'active' : '' ?>">
                     <span>Out of Stock</span>
                     <span class="order-tab-counter" style="background: rgba(239, 68, 68, 0.16); color: #F87171;"><?= $tabCounts['out_of_stock'] ?></span>
                 </a>
             </div>
 
-            <!-- Filter Toolbar (Matching Mockup) -->
+            <!-- Filter Toolbar -->
             <div style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 12px; padding: 14px 18px; margin-bottom: 16px;">
                 <form method="GET" action="inventory.php" id="inventoryFilterForm" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
                     <input type="hidden" name="tab" value="<?= htmlspecialchars($tab) ?>">
+                    <input type="hidden" name="page" value="1">
+                    <input type="hidden" name="per_page" value="<?= (int)$perPage ?>">
 
                     <!-- Search Input -->
                     <div style="position: relative; flex: 1; min-width: 240px;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        <input type="text" name="search" placeholder="Search by product name, SKU or variant..." value="<?= htmlspecialchars($search) ?>" style="width: 100%; padding: 8px 12px 8px 36px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; font-size: 13px; color: #FFFFFF; outline: none;">
+                        <input type="text" name="search" placeholder="Search by product name, SKU or variant..." value="<?= htmlspecialchars($search) ?>" oninput="clearTimeout(window._invSearchT); window._invSearchT = setTimeout(() => this.form.submit(), 450);" onkeydown="if(event.key==='Enter'){ clearTimeout(window._invSearchT); this.form.submit(); }" style="width: 100%; padding: 8px 12px 8px 36px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; font-size: 13px; color: #FFFFFF; background: #0A0A0D; outline: none;">
                     </div>
 
                     <!-- Category Filter -->
-                    <div style="min-width: 150px;">
+                    <div style="min-width: 165px;">
                         <select name="category" onchange="document.getElementById('inventoryFilterForm').submit()" style="width: 100%; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; font-size: 13px; color: #D4D4D8; background: #0A0A0D; outline: none;">
                             <option value="">Category: All Categories</option>
-                            <option value="cat_wellness" <?= ($category === 'cat_wellness') ? 'selected' : '' ?>>Daily Wellness</option>
                             <?php
                             $invCategories = \Nutronyx\Services\ProductService::getCategories();
                             foreach ($invCategories as $invCat):
@@ -208,7 +240,7 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                     </div>
 
                     <!-- Export CSV Button -->
-                    <a href="inventory.php?export=csv" class="btn-bulk-item" style="padding: 8px 14px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                    <a href="inventory.php?export=filtered_csv&tab=<?= urlencode($tab) ?>&category=<?= urlencode((string)$category) ?>&search=<?= urlencode($search) ?>" class="btn-bulk-item" style="padding: 8px 14px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
                         <span>Export CSV</span>
                     </a>
@@ -219,7 +251,7 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                 </form>
             </div>
 
-            <!-- Bulk Actions Bar (Matching Mockup) -->
+            <!-- Bulk Actions Bar -->
             <div class="order-bulk-bar" id="inventoryBulkBar" style="display: none;">
                 <div style="display: flex; align-items: center; gap: 10px;">
                     <input type="checkbox" class="nutronyx-checkbox" id="bulkSelectAllToggle" onchange="toggleAllInventoryCheckboxes(this.checked)">
@@ -237,20 +269,19 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                         <span>Bulk Update</span>
                     </button>
 
+                    <button type="button" class="btn-bulk-item" onclick="openBulkReconcileFromSelection()">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"></polyline></svg>
+                        <span>Reconcile Count</span>
+                    </button>
+
                     <button type="button" class="btn-bulk-item" onclick="exportSelectedInventory()">
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-                        <span>Export</span>
+                        <span>Export Selected</span>
                     </button>
 
-                    <button type="button" class="btn-bulk-item btn-bulk-cancel" onclick="clearSelectedCheckboxes()">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
-                        <span>Delete</span>
+                    <button type="button" class="btn-bulk-item" onclick="clearSelectedCheckboxes()" title="Clear selected checkboxes">
+                        <span>&times; Clear</span>
                     </button>
-                </div>
-
-                <div style="display: flex; align-items: center; gap: 4px;">
-                    <button type="button" class="page-num-btn active" style="width: 32px; height: 32px;" title="Table View">☰</button>
-                    <button type="button" class="page-num-btn" style="width: 32px; height: 32px;" title="Grid View">⊞</button>
                 </div>
             </div>
 
@@ -299,7 +330,13 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                                                 </td>
                                                 <td>
                                                     <div style="display: flex; align-items: center; gap: 12px;">
-                                                        <img src="../<?= htmlspecialchars($it['product_image']) ?>" alt="<?= htmlspecialchars($it['product_title']) ?>" style="width: 36px; height: 36px; border-radius: 6px; object-fit: cover; background: #141418; border: 1px solid rgba(255, 255, 255, 0.11); flex-shrink: 0;" onerror="this.src='../assets/images/product-abc.jpg'">
+                                                        <?php
+                                                        $rawInvImg = trim((string)($it['product_image'] ?? ''));
+                                                        $invThumb = ($rawInvImg !== '' && (str_starts_with($rawInvImg, 'http') || str_starts_with($rawInvImg, '/')))
+                                                            ? $rawInvImg
+                                                            : ($rawInvImg !== '' ? ('../' . $rawInvImg) : '../Probirdsports logo.png');
+                                                        ?>
+                                                        <img src="<?= htmlspecialchars($invThumb) ?>" alt="<?= htmlspecialchars($it['product_title']) ?>" style="width: 36px; height: 36px; border-radius: 6px; object-fit: cover; background: #141418; border: 1px solid rgba(255, 255, 255, 0.11); flex-shrink: 0;" onerror="this.onerror=null; this.src='../Probirdsports logo.png'">
                                                         <div>
                                                             <div style="font-weight: 600; color: #FFFFFF; font-size: 13.5px;">
                                                                 <?= htmlspecialchars($it['product_title']) ?>
@@ -356,7 +393,7 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                             <div style="display: flex; align-items: center; gap: 12px;">
                                 <div>
                                     Rows per page
-                                    <select onchange="location.href='?<?= http_build_query(array_merge($_GET, ['page' => 1])) ?>&per_page=' + this.value" style="border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; padding: 3px 6px; font-size: 12px; margin-left: 4px; background: #0A0A0D; cursor: pointer;">
+                                    <select onchange="location.href='?<?= htmlspecialchars(http_build_query(array_merge($_GET, ['page' => 1, 'per_page' => ''])), ENT_QUOTES) ?>' + this.value" style="border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; padding: 3px 6px; font-size: 12px; margin-left: 4px; background: #0A0A0D; color: #E4E4E7; cursor: pointer;">
                                         <option value="10" <?= ($perPage == 10) ? 'selected' : '' ?>>10</option>
                                         <option value="25" <?= ($perPage == 25) ? 'selected' : '' ?>>25</option>
                                         <option value="50" <?= ($perPage == 50) ? 'selected' : '' ?>>50</option>
@@ -399,7 +436,13 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                         <!-- Header -->
                         <div class="inv-profile-header">
                             <div class="inv-header-info">
-                                <img src="../<?= htmlspecialchars((string)($prod['image_url'] ?? 'assets/images/product-abc.jpg')) ?>" alt="<?= htmlspecialchars((string)($prod['title'] ?? '')) ?>" id="dtProductImg" class="inv-product-thumb" onerror="this.src='../assets/images/product-abc.jpg'">
+                                <?php
+                                $rawDtImg = trim((string)($prod['image_url'] ?? ''));
+                                $dtThumb = ($rawDtImg !== '' && (str_starts_with($rawDtImg, 'http') || str_starts_with($rawDtImg, '/')))
+                                    ? $rawDtImg
+                                    : ($rawDtImg !== '' ? ('../' . $rawDtImg) : '../Probirdsports logo.png');
+                                ?>
+                                <img src="<?= htmlspecialchars($dtThumb) ?>" alt="<?= htmlspecialchars((string)($prod['title'] ?? '')) ?>" id="dtProductImg" class="inv-product-thumb" onerror="this.onerror=null; this.src='../Probirdsports logo.png'">
                                 <div>
                                     <h3 class="inv-header-title" id="dtProductTitle"><?= htmlspecialchars((string)($prod['title'] ?? '')) ?></h3>
                                     <p class="inv-header-sku">
@@ -419,6 +462,9 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                         <!-- Workspace Tabs -->
                         <div class="cust-workspace-tabs" style="margin-top: 8px;">
                             <button type="button" class="cust-workspace-tab-btn active" onclick="switchInvTab('inventory', this)">Inventory</button>
+                            <button type="button" class="cust-workspace-tab-btn" onclick="switchInvTab('orders', this)">Orders (<span id="dtTabOrdersCount"><?= count($ords) ?></span>)</button>
+                            <button type="button" class="cust-workspace-tab-btn" onclick="switchInvTab('movements', this)">Movements (<span id="dtTabMovementsCount"><?= count($movs) ?></span>)</button>
+                            <button type="button" class="cust-workspace-tab-btn" onclick="switchInvTab('reports', this)">Valuation</button>
                         </div>
 
                         <!-- TAB 1: INVENTORY (Exact Match to Mockup) -->
@@ -601,22 +647,22 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                             <div style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 14px; margin-bottom: 12px;">
                                 <div style="display: flex; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
                                     <span style="font-size: 13px; color: #A1A1AA;">Unit Cost Price</span>
-                                    <span style="font-size: 13.5px; font-weight: 700; color: #FFFFFF;"><?= htmlspecialchars((string)($val['cost_price_formatted'] ?? '₹0.00')) ?></span>
+                                    <span id="dtReportCostPrice" style="font-size: 13.5px; font-weight: 700; color: #FFFFFF;"><?= htmlspecialchars((string)($val['cost_price_formatted'] ?? '₹0.00')) ?></span>
                                 </div>
                                 <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
                                     <span style="font-size: 13px; color: #A1A1AA;">On-Hand Stock</span>
-                                    <span style="font-size: 13.5px; font-weight: 700; color: #FFFFFF;"><?= number_format((int)($val['total_units'] ?? 0)) ?> units</span>
+                                    <span id="dtReportUnits" style="font-size: 13.5px; font-weight: 700; color: #FFFFFF;"><?= number_format((int)($val['total_units'] ?? 0)) ?> units</span>
                                 </div>
                                 <div style="display: flex; justify-content: space-between; padding-top: 8px;">
                                     <span style="font-size: 13px; font-weight: 700; color: #FF5C6A;">Total Stock Valuation</span>
-                                    <span style="font-size: 15px; font-weight: 700; color: #FF5C6A;"><?= htmlspecialchars((string)($val['total_valuation_formatted'] ?? '₹0.00')) ?></span>
+                                    <span id="dtReportValuation" style="font-size: 15px; font-weight: 700; color: #FF5C6A;"><?= htmlspecialchars((string)($val['total_valuation_formatted'] ?? '₹0.00')) ?></span>
                                 </div>
                             </div>
 
                             <div style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 14px;">
                                 <div style="font-size: 13px; font-weight: 600; color: #D4D4D8; margin-bottom: 6px;">Inventory Health Diagnostics</div>
                                 <p style="font-size: 12.5px; color: #A1A1AA; margin: 0; line-height: 1.5;">
-                                    Stock level is optimized with <strong><?= number_format((int)($so['available'] ?? 0)) ?></strong> available units. Average turnover cycle is approximately 28 days with zero backorder risk.
+                                    Stock level currently has <strong id="dtReportAvailable"><?= number_format((int)($so['available'] ?? 0)) ?></strong> available units ready for dispatch and bulk institutional allocations.
                                 </p>
                             </div>
                         </div>
@@ -750,9 +796,53 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
         </div>
     </div>
 
+    <!-- Reconcile Physical Stock Count Modal -->
+    <div class="modal-overlay" id="reconcileStockModal">
+        <div class="modal-card" style="max-width: 520px;">
+            <div class="modal-header">
+                <h3 class="modal-title">Reconcile Physical Stock Count</h3>
+                <button type="button" class="modal-close-btn" onclick="window.NutronyxModal.close('reconcileStockModal')">&times;</button>
+            </div>
+            <form method="POST" action="inventory.php">
+                <input type="hidden" name="action" value="reconcile_stock">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label class="form-label">Product Variant *</label>
+                        <select name="variant_id" id="modalReconcileVariantSelect" required class="form-control">
+                            <?php foreach ($inventoryItems as $it): ?>
+                                <option value="<?= htmlspecialchars($it['variant_id']) ?>">
+                                    <?= htmlspecialchars($it['product_title']) ?> - <?= htmlspecialchars($it['variant_title']) ?> (<?= htmlspecialchars($it['sku']) ?>) - System: <?= (int)$it['on_hand'] ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div class="form-grid-2">
+                        <div class="form-group">
+                            <label class="form-label">Verified Physical Count *</label>
+                            <input type="number" name="physical_quantity" min="0" required placeholder="e.g. 42" class="form-control">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Verified By</label>
+                            <input type="text" name="approved_by" value="Warehouse Supervisor" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Reconciliation Notes</label>
+                        <input type="text" name="reason" value="Physical stock count reconciliation" class="form-control">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-bulk-item" onclick="window.NutronyxModal.close('reconcileStockModal')">Cancel</button>
+                    <button type="submit" class="btn-inv-action-solid">Save Physical Count</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Client-Side Interactive Controller -->
     <script>
         let currentActiveProductId = '<?= htmlspecialchars($selectedProductId ?? '') ?>';
+        let currentActiveFirstVariantId = '<?= htmlspecialchars((string)($vars[0]['variant_id'] ?? '')) ?>';
 
         function selectInventoryProduct(productId) {
             currentActiveProductId = productId;
@@ -786,12 +876,31 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                     const ords = data.orders || [];
                     const val = data.valuation || {};
 
+                    currentActiveFirstVariantId = (vars[0] && vars[0].variant_id) ? vars[0].variant_id : '';
+
+                    // Ensure active product variants exist in Adjust & Reconcile select dropdowns
+                    ['modalAdjustVariantSelect', 'modalReconcileVariantSelect'].forEach(selId => {
+                        const sel = document.getElementById(selId);
+                        if (!sel) return;
+                        vars.forEach(v => {
+                            if (!Array.from(sel.options).some(opt => opt.value === v.variant_id)) {
+                                const opt = document.createElement('option');
+                                opt.value = v.variant_id;
+                                opt.textContent = `${p.title} - ${v.variant_title} (${v.sku}) - Curr: ${v.on_hand || 0}`;
+                                sel.appendChild(opt);
+                            }
+                        });
+                    });
+
                     // Header
                     document.getElementById('dtProductTitle').textContent = p.title;
-                    document.getElementById('dtProductSku').textContent = data.primary_sku || 'NX-SKU-001';
+                    document.getElementById('dtProductSku').textContent = data.primary_sku || 'PBS-SKU-001';
                     const imgElem = document.getElementById('dtProductImg');
                     if (imgElem) {
-                        imgElem.src = '../' + (p.image_url || 'assets/images/product-abc.jpg');
+                        const rawImg = (p.image_url || '').trim();
+                        imgElem.src = rawImg
+                            ? ((rawImg.startsWith('http') || rawImg.startsWith('/')) ? rawImg : ('../' + rawImg))
+                            : '../Probirdsports logo.png';
                         imgElem.alt = p.title;
                     }
 
@@ -822,13 +931,13 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                     const vbEl = document.getElementById('dtVariantsBody');
                     if (vbEl) vbEl.innerHTML = varsHtml;
 
-                    // Tab Counts (if present)
+                    // Tab Counts
                     const ocEl = document.getElementById('dtTabOrdersCount');
                     if (ocEl) ocEl.textContent = ords.length.toString();
                     const mcEl = document.getElementById('dtTabMovementsCount');
                     if (mcEl) mcEl.textContent = movs.length.toString();
 
-                    // Recent Movements List (Snippet)
+                    // Recent Movements List (Overview Snippet)
                     let movsHtml = '';
                     movs.slice(0, 3).forEach(m => {
                         const isAdd = (m.quantity_delta >= 0);
@@ -854,7 +963,92 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                             </div>
                         `;
                     });
-                    document.getElementById('dtRecentMovementsList').innerHTML = movsHtml;
+                    const recentMovEl = document.getElementById('dtRecentMovementsList');
+                    if (recentMovEl) {
+                        recentMovEl.innerHTML = movsHtml || '<p style="font-size: 12.5px; color: #A1A1AA; margin: 0;">No recent movements logged.</p>';
+                    }
+
+                    // Complete Movements Tab
+                    const allMovEl = document.getElementById('dtAllMovementsList');
+                    if (allMovEl) {
+                        if (movs.length === 0) {
+                            allMovEl.innerHTML = '<p style="font-size: 13px; color: #A1A1AA; margin: 0;">No stock movements recorded for this product.</p>';
+                        } else {
+                            let allMovHtml = '';
+                            movs.forEach(m => {
+                                const isAdd = (m.quantity_delta >= 0);
+                                const sign = isAdd ? '+' : '';
+                                const dateStr = new Date(m.created_at).toLocaleString('en-IN', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                allMovHtml += `
+                                    <div class="inv-movement-item">
+                                        <div class="inv-mov-left">
+                                            <div class="inv-mov-icon ${isAdd ? 'added' : 'deducted'}">
+                                                ${isAdd ? '↑' : '↓'}
+                                            </div>
+                                            <div>
+                                                <div class="inv-mov-title">${escapeHtml(m.movement_type || (isAdd ? 'ADDED' : 'DEDUCTED'))}</div>
+                                                <div class="inv-mov-desc">${escapeHtml(m.reason || '')}</div>
+                                                <div style="font-size: 11px; color: #A1A1AA; margin-top: 2px;">
+                                                    Actor: ${escapeHtml(m.actor_email || 'system')}${m.reference_number ? ' &bull; Ref: ' + escapeHtml(m.reference_number) : ''}
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="inv-mov-right">
+                                            <div class="inv-mov-delta ${isAdd ? 'positive' : 'negative'}">${sign}${Number(m.quantity_delta || 0)} units</div>
+                                            <div class="inv-mov-time">${escapeHtml(dateStr)}</div>
+                                            <div style="font-size: 11px; color: #A1A1AA; margin-top: 2px;">Bal: ${Number(m.balance_after || 0).toLocaleString()}</div>
+                                        </div>
+                                    </div>
+                                `;
+                            });
+                            allMovEl.innerHTML = allMovHtml;
+                        }
+                    }
+
+                    // Orders Tab
+                    const ordersEl = document.getElementById('dtOrdersList');
+                    if (ordersEl) {
+                        if (ords.length === 0) {
+                            ordersEl.innerHTML = '<p style="font-size: 13px; color: #A1A1AA;">No orders found for this product.</p>';
+                        } else {
+                            let ordsHtml = '';
+                            ords.forEach(ord => {
+                                const ordDate = new Date(ord.created_at).toLocaleDateString('en-IN', { month: 'short', day: 'numeric', year: 'numeric' });
+                                const amt = Math.round((ord.total_amount || 0) / 100).toLocaleString('en-IN');
+                                ordsHtml += `
+                                    <div style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 12px; margin-bottom: 10px;">
+                                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                            <div>
+                                                <a href="order-detail.php?id=${encodeURIComponent(ord.id)}" style="font-weight: 700; color: #FF5C6A; text-decoration: none; font-size: 13.5px;">
+                                                    ${escapeHtml(ord.order_number)}
+                                                </a>
+                                                <div style="font-size: 12px; color: #A1A1AA; margin-top: 2px;">
+                                                    ${escapeHtml(ordDate)} &bull; ${Number(ord.quantity || 1)} units
+                                                </div>
+                                            </div>
+                                            <div style="text-align: right;">
+                                                <div style="font-weight: 700; color: #FFFFFF; font-size: 13.5px;">₹${amt}</div>
+                                                <span class="stock-status-badge badge-in" style="font-size: 10px; padding: 1px 6px;">
+                                                    ${escapeHtml(ord.fulfillment_status || 'Delivered')}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            });
+                            ordersEl.innerHTML = ordsHtml;
+                        }
+                    }
+
+                    // Valuation Tab
+                    const repCost = document.getElementById('dtReportCostPrice');
+                    if (repCost) repCost.textContent = val.cost_price_formatted || '₹0.00';
+                    const repUnits = document.getElementById('dtReportUnits');
+                    if (repUnits) repUnits.textContent = Number(val.total_units || 0).toLocaleString() + ' units';
+                    const repVal = document.getElementById('dtReportValuation');
+                    if (repVal) repVal.textContent = val.total_valuation_formatted || '₹0.00';
+                    const repAvail = document.getElementById('dtReportAvailable');
+                    if (repAvail) repAvail.textContent = Number(so.available || 0).toLocaleString();
                 })
                 .catch(err => console.error(err));
         }
@@ -923,6 +1117,15 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
         }
 
         function openBulkReconcileFromSelection() {
+            const checked = document.querySelectorAll('.inventory-row-checkbox:checked');
+            const recSel = document.getElementById('modalReconcileVariantSelect');
+            if (recSel) {
+                if (checked.length > 0 && checked[0].value) {
+                    recSel.value = checked[0].value;
+                } else if (currentActiveFirstVariantId) {
+                    recSel.value = currentActiveFirstVariantId;
+                }
+            }
             window.NutronyxModal.open('reconcileStockModal');
         }
 
@@ -945,6 +1148,9 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
         }
 
         function openAdjustModalForActiveProduct() {
+            if (currentActiveFirstVariantId) {
+                document.getElementById('modalAdjustVariantSelect').value = currentActiveFirstVariantId;
+            }
             window.NutronyxModal.open('adjustStockModal');
         }
 
@@ -961,8 +1167,8 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
 
         // Close dropdowns on outside click
         window.addEventListener('click', (e) => {
-            if (!e.target.closest('.inventory-row-dropdown') && !e.target.closest('button[onclick^="toggleRowMenu"]')) {
-                document.querySelectorAll('.inventory-row-dropdown').forEach(m => m.style.display = 'none');
+            if (!e.target.closest('.action-dropdown-wrap')) {
+                document.querySelectorAll('.action-dropdown-menu.show').forEach(m => m.classList.remove('show'));
             }
         });
     </script>

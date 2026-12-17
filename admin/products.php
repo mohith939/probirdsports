@@ -232,7 +232,7 @@ $page = $pageNum;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261209_pb">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261217_pb4">
     <style>
         .product-page-header {
             display: flex;
@@ -345,6 +345,9 @@ $page = $pageNum;
             <!-- SEARCH & FILTER BAR (MATCHING MOCKUP) -->
             <div class="catalog-filter-card">
                 <form method="GET" action="products.php" id="catalogFilterForm" style="display: flex; gap: 12px; align-items: center; flex: 1; flex-wrap: wrap;">
+                    <input type="hidden" name="page" value="1">
+                    <input type="hidden" name="sort" value="<?= htmlspecialchars((string)$sortBy) ?>">
+                    <input type="hidden" name="per_page" value="<?= (int)$perPage ?>">
                     <!-- Search Input -->
                     <div class="catalog-search-wrap">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -390,6 +393,7 @@ $page = $pageNum;
                         <span>–</span>
                         <span>₹</span>
                         <input type="number" name="max_price" placeholder="Max" value="<?= htmlspecialchars((string)($maxPrice ?? '')) ?>">
+                        <button type="submit" style="border: none; background: rgba(229, 9, 25, 0.16); color: #FF6B79; border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer; margin-left: 4px;" title="Apply price filter">Go</button>
                     </div>
 
                     <!-- More Filters Toggle Button -->
@@ -439,6 +443,26 @@ $page = $pageNum;
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line></svg>
                             <span>Unpublish</span>
                         </button>
+
+                        <button type="button" class="btn-bulk-action" onclick="window.NutronyxProduct.openBulkStockModal()">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg>
+                            <span>Update Stock</span>
+                        </button>
+
+                        <button type="button" class="btn-bulk-action" onclick="window.NutronyxProduct.openBulkCategoryModal()">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+                            <span>Change Category</span>
+                        </button>
+
+                        <button type="button" class="btn-bulk-action" onclick="window.NutronyxProduct.executeBulk('archive')">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="21 8 21 21 3 21 3 8"></polyline><rect x="1" y="3" width="22" height="5"></rect></svg>
+                            <span>Archive</span>
+                        </button>
+
+                        <button type="button" class="btn-bulk-action danger" onclick="window.NutronyxProduct.executeBulk('delete')">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                            <span>Delete</span>
+                        </button>
                     </div>
                 </div>
 
@@ -475,7 +499,9 @@ $page = $pageNum;
                 <table class="catalog-table">
                     <thead>
                         <tr>
-                            <th style="width: 40px; text-align: center;"></th>
+                            <th style="width: 40px; text-align: center;">
+                                <input type="checkbox" id="selectAllCheckbox" class="catalog-checkbox" onchange="window.NutronyxProduct.toggleSelectAll(this)" title="Select all products on page">
+                            </th>
                             <th style="width: 75px; text-align: center;" title="Storefront sequence order">Order</th>
                             <th>Product</th>
                             <th>Category</th>
@@ -512,12 +538,12 @@ $page = $pageNum;
                                 $rawImg = $p['image_url'] ?? '';
                                 $thumbSrc = ($rawImg !== '' && (str_starts_with($rawImg, 'http') || str_starts_with($rawImg, '/'))) 
                                     ? $rawImg 
-                                    : ($rawImg !== '' ? ('../' . $rawImg) : '../assets/images/about-commitment-still-life.jpg');
+                                    : ($rawImg !== '' ? ('../' . $rawImg) : '../Probirdsports logo.png');
                             ?>
                                 <!-- Main Product Row -->
                                 <tr id="row-<?= htmlspecialchars($p['id']) ?>">
                                     <td style="text-align: center;">
-                                        <input type="checkbox" class="catalog-checkbox product-select-checkbox" value="<?= htmlspecialchars($p['id']) ?>" onchange="window.NutronyxProduct.handleRowCheckbox()">
+                                        <input type="checkbox" class="catalog-checkbox product-select-checkbox" value="<?= htmlspecialchars($p['id']) ?>" onchange="window.NutronyxProduct.handleRowCheckbox(this)">
                                     </td>
                                     
                                     <!-- Storefront Sequence Order Position -->
@@ -536,7 +562,7 @@ $page = $pageNum;
                                     <td>
                                         <div style="display: flex; align-items: center; gap: 14px;">
                                             <div class="product-thumb-box" onclick="window.NutronyxProduct.openDetails('<?= $p['id'] ?>')" style="cursor: pointer;">
-                                                <img src="<?= htmlspecialchars($thumbSrc) ?>" alt="<?= htmlspecialchars($p['title']) ?>" onerror="this.onerror=null; this.src='../assets/images/about-commitment-still-life.jpg';">
+                                                <img src="<?= htmlspecialchars($thumbSrc) ?>" alt="<?= htmlspecialchars($p['title']) ?>" onerror="this.onerror=null; this.src='../Probirdsports logo.png';">
                                             </div>
                                             <div>
                                                 <div style="font-weight: 600; color: #FFFFFF; font-size: 14px; cursor: pointer;" onclick="window.NutronyxProduct.openDetails('<?= $p['id'] ?>')">
@@ -623,7 +649,7 @@ $page = $pageNum;
                                                     <span>Duplicate</span>
                                                 </button>
 
-                                                <a href="../shop.php?product=<?= urlencode($p['slug']) ?>" target="_blank" class="action-menu-item">
+                                                <a href="../product/<?= urlencode($p['slug']) ?>" target="_blank" class="action-menu-item">
                                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
                                                     <span>Preview</span>
                                                 </a>
@@ -669,13 +695,13 @@ $page = $pageNum;
                                                         $vRawImg = !empty($v['image_url']) ? $v['image_url'] : $rawImg;
                                                         $vThumbSrc = ($vRawImg !== '' && (str_starts_with($vRawImg, 'http') || str_starts_with($vRawImg, '/'))) 
                                                             ? $vRawImg 
-                                                            : ($vRawImg !== '' ? ('../' . $vRawImg) : '../assets/images/about-commitment-still-life.jpg');
+                                                            : ($vRawImg !== '' ? ('../' . $vRawImg) : '../Probirdsports logo.png');
                                                     ?>
                                                         <tr>
                                                             <td>
                                                                 <div style="display: flex; align-items: center; gap: 10px;">
                                                                     <div class="variant-thumb-box">
-                                                                        <img src="<?= htmlspecialchars($vThumbSrc) ?>" alt="<?= htmlspecialchars($v['title']) ?>" onerror="this.onerror=null; this.src='../assets/images/about-commitment-still-life.jpg';">
+                                                                        <img src="<?= htmlspecialchars($vThumbSrc) ?>" alt="<?= htmlspecialchars($v['title']) ?>" onerror="this.onerror=null; this.src='../Probirdsports logo.png';">
                                                                     </div>
                                                                     <span style="font-weight: 600; color: #FFFFFF;"><?= htmlspecialchars($v['title']) ?></span>
                                                                 </div>
@@ -726,14 +752,17 @@ $page = $pageNum;
                         $rawImg = trim((string)($p['image_url'] ?? ''));
                         $thumbSrc = ($rawImg !== '' && (str_starts_with($rawImg, 'http') || str_starts_with($rawImg, '/')))
                             ? $rawImg
-                            : ($rawImg !== '' ? ('../' . $rawImg) : '../assets/images/about-commitment-still-life.jpg');
+                            : ($rawImg !== '' ? ('../' . $rawImg) : '../Probirdsports logo.png');
                         $statusRaw = strtoupper((string)($p['status'] ?? 'ACTIVE'));
                         $pJson = json_encode($p, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
                     ?>
                         <div style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 2px 8px rgba(0,0,0,0.03);">
                             <div style="position: relative; height: 175px; background: #08080A; overflow: hidden;">
-                                <img src="<?= htmlspecialchars($thumbSrc) ?>" alt="<?= htmlspecialchars($p['title']) ?>" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" onclick="window.NutronyxProduct.openDetails('<?= $p['id'] ?>')" onerror="this.onerror=null; this.src='../assets/images/about-commitment-still-life.jpg';">
-                                <span data-status-pill-product-id="<?= htmlspecialchars($p['id']) ?>" style="position: absolute; top: 10px; left: 10px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: <?= ($statusRaw === 'ACTIVE' && (int)($p['is_visible_storefront'] ?? 1) === 1) ? 'rgba(229, 9, 25, 0.14)' : '#141418' ?>; color: <?= ($statusRaw === 'ACTIVE' && (int)($p['is_visible_storefront'] ?? 1) === 1) ? '#E50919' : '#D4D4D8' ?>; border: 1px solid <?= ($statusRaw === 'ACTIVE' && (int)($p['is_visible_storefront'] ?? 1) === 1) ? 'rgba(229, 9, 25, 0.36)' : 'rgba(255, 255, 255, 0.11)' ?>;">
+                                <img src="<?= htmlspecialchars($thumbSrc) ?>" alt="<?= htmlspecialchars($p['title']) ?>" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" onclick="window.NutronyxProduct.openDetails('<?= $p['id'] ?>')" onerror="this.onerror=null; this.src='../Probirdsports logo.png';">
+                                <label onclick="event.stopPropagation();" style="position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: rgba(10, 10, 13, 0.88); border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer;">
+                                    <input type="checkbox" class="catalog-checkbox product-select-checkbox" value="<?= htmlspecialchars($p['id']) ?>" onchange="window.NutronyxProduct.handleRowCheckbox(this)">
+                                </label>
+                                <span data-status-pill-product-id="<?= htmlspecialchars($p['id']) ?>" style="position: absolute; top: 10px; left: 42px; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: <?= ($statusRaw === 'ACTIVE' && (int)($p['is_visible_storefront'] ?? 1) === 1) ? 'rgba(229, 9, 25, 0.14)' : '#141418' ?>; color: <?= ($statusRaw === 'ACTIVE' && (int)($p['is_visible_storefront'] ?? 1) === 1) ? '#E50919' : '#D4D4D8' ?>; border: 1px solid <?= ($statusRaw === 'ACTIVE' && (int)($p['is_visible_storefront'] ?? 1) === 1) ? 'rgba(229, 9, 25, 0.36)' : 'rgba(255, 255, 255, 0.11)' ?>;">
                                     <?= htmlspecialchars(($statusRaw === 'ACTIVE' && (int)($p['is_visible_storefront'] ?? 1) === 1) ? 'Active' : 'Draft') ?>
                                 </span>
                                 <div onclick="event.stopPropagation()" style="position: absolute; top: 8px; right: 8px; display: inline-flex; align-items: center; gap: 4px; background: rgba(10, 10, 13, 0.92); padding: 3px 7px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.14); box-shadow: 0 1px 4px rgba(0,0,0,0.3);">
@@ -832,9 +861,20 @@ $page = $pageNum;
                     </div>
 
                     <!-- Page Numbers -->
+                    <?php
+                    $prodQueryExtra = '&per_page=' . $perPage
+                        . '&category=' . urlencode((string)($categoryFilter ?? ''))
+                        . '&status=' . urlencode((string)($statusFilter ?? ''))
+                        . '&stock=' . urlencode((string)($stockFilter ?? ''))
+                        . '&min_price=' . urlencode((string)($minPrice ?? ''))
+                        . '&max_price=' . urlencode((string)($maxPrice ?? ''))
+                        . '&has_variants=' . urlencode((string)($hasVariants ?? ''))
+                        . '&sort=' . urlencode((string)$sortBy)
+                        . '&search=' . urlencode((string)($search ?? ''));
+                    ?>
                     <div class="pagination-pages">
                         <!-- Prev Page -->
-                        <a href="<?= ($page > 1) ? '?page=' . ($page - 1) . '&per_page=' . $perPage . '&category=' . urlencode($categoryFilter ?? '') . '&status=' . urlencode($statusFilter ?? '') . '&search=' . urlencode($search ?? '') : '#' ?>" class="page-btn <?= ($page <= 1) ? 'disabled' : '' ?>">
+                        <a href="<?= ($page > 1) ? '?page=' . ($page - 1) . $prodQueryExtra : '#' ?>" class="page-btn <?= ($page <= 1) ? 'disabled' : '' ?>">
                             &lsaquo;
                         </a>
 
@@ -842,21 +882,21 @@ $page = $pageNum;
                         $startPage = max(1, $page - 2);
                         $endPage = min($totalPages, $page + 2);
                         if ($startPage > 1) {
-                            echo '<a href="?page=1&per_page=' . $perPage . '" class="page-btn">1</a>';
+                            echo '<a href="?page=1' . $prodQueryExtra . '" class="page-btn">1</a>';
                             if ($startPage > 2) echo '<span style="color:#A1A1AA; padding: 0 4px;">...</span>';
                         }
                         for ($i = $startPage; $i <= $endPage; $i++) {
                             $activeClass = ($i === $page) ? 'active' : '';
-                            echo '<a href="?page=' . $i . '&per_page=' . $perPage . '&category=' . urlencode($categoryFilter ?? '') . '&status=' . urlencode($statusFilter ?? '') . '&search=' . urlencode($search ?? '') . '" class="page-btn ' . $activeClass . '">' . $i . '</a>';
+                            echo '<a href="?page=' . $i . $prodQueryExtra . '" class="page-btn ' . $activeClass . '">' . $i . '</a>';
                         }
                         if ($endPage < $totalPages) {
                             if ($endPage < $totalPages - 1) echo '<span style="color:#A1A1AA; padding: 0 4px;">...</span>';
-                            echo '<a href="?page=' . $totalPages . '&per_page=' . $perPage . '" class="page-btn">' . $totalPages . '</a>';
+                            echo '<a href="?page=' . $totalPages . $prodQueryExtra . '" class="page-btn">' . $totalPages . '</a>';
                         }
                         ?>
 
                         <!-- Next Page -->
-                        <a href="<?= ($page < $totalPages) ? '?page=' . ($page + 1) . '&per_page=' . $perPage . '&category=' . urlencode($categoryFilter ?? '') . '&status=' . urlencode($statusFilter ?? '') . '&search=' . urlencode($search ?? '') : '#' ?>" class="page-btn <?= ($page >= $totalPages) ? 'disabled' : '' ?>">
+                        <a href="<?= ($page < $totalPages) ? '?page=' . ($page + 1) . $prodQueryExtra : '#' ?>" class="page-btn <?= ($page >= $totalPages) ? 'disabled' : '' ?>">
                             &rsaquo;
                         </a>
                     </div>
@@ -975,7 +1015,7 @@ $page = $pageNum;
                             <div class="product-accordion-content" style="display: block;">
                                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
                                     <p style="font-size: 12.5px; color: #A1A1AA; margin: 0;">
-                                        Add variants (e.g. 250g, 500g, 1kg) with individual pricing and stock levels.
+                                        Add variants (e.g. Size 5, 4U, Senior SH, Full Kit) with individual pricing and stock levels.
                                     </p>
                                     <button type="button" class="btn-emerald-outline" onclick="window.NutronyxProduct.addNewVariantRow()" style="font-size: 12px; padding: 6px 12px; display: inline-flex; align-items: center; gap: 6px;">
                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
@@ -1184,7 +1224,7 @@ $page = $pageNum;
             <div class="modal-header" style="background: #0A0A0D; border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
                 <div>
                     <h3 class="modal-title" id="drawerProductTitle" style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 20px; font-weight: 700; color: #FFFFFF;">Product Details</h3>
-                    <span id="drawerProductSku" style="font-size: 12px; color: #A1A1AA; font-family: monospace;">SKU: NX-000</span>
+                    <span id="drawerProductSku" style="font-size: 12px; color: #A1A1AA; font-family: monospace;">SKU: PBS-000</span>
                 </div>
                 <button type="button" class="modal-close-btn" onclick="window.NutronyxModal.close('productDetailsDrawer')">&times;</button>
             </div>

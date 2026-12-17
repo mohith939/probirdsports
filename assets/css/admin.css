@@ -211,9 +211,9 @@ body.modal-open-lock {
 }
 
 .mobile-nav-toggle:hover {
-    background: #F0ECE3;
-    border-color: rgba(255, 255, 255, 0.11);
-    color: #0E2217;
+    background: #16161B;
+    border-color: rgba(229, 9, 25, 0.45);
+    color: #FFFFFF;
 }
 
 .dash-logo-wrap {
@@ -414,8 +414,8 @@ body.modal-open-lock {
 }
 
 .drawer-close-btn:hover {
-    background: #F0ECE3;
-    border-color: rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.2);
 }
 
 .sidebar-nav {
@@ -926,7 +926,7 @@ body.sidebar-open-lock {
 }
 
 .modal-close-btn:hover {
-    background: #F0ECE3;
+    background: rgba(255, 255, 255, 0.08);
     color: #FFFFFF;
 }
 
@@ -2000,7 +2000,7 @@ textarea.form-control {
 
 /* Dropzone Uploader */
 .product-upload-dropzone {
-    border: 2px dashed #CFDAD3;
+    border: 2px dashed rgba(255, 255, 255, 0.16);
     background: #08080A;
     border-radius: 14px;
     padding: 28px 20px;
@@ -2016,16 +2016,16 @@ textarea.form-control {
 
 .product-upload-dropzone:hover,
 .product-upload-dropzone.dragover {
-    border-color: var(--admin-forest);
-    background: #F1F6F3;
+    border-color: #E50919;
+    background: rgba(229, 9, 25, 0.06);
 }
 
 .dropzone-icon {
     width: 44px;
     height: 44px;
     border-radius: 12px;
-    background: #EAF1EC;
-    color: var(--admin-forest);
+    background: rgba(229, 9, 25, 0.14);
+    color: #FF5C6A;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -2162,23 +2162,23 @@ textarea.form-control {
     border-radius: 8px;
     font-size: 12.5px;
     font-weight: 600;
-    border: 1px solid #D1DDD5;
-    background: #08080A;
-    color: #1E3125;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #141418;
+    color: #E4E4E7;
     cursor: pointer;
     transition: all 0.2s ease;
 }
 
 .btn-ai-pill:hover {
-    background: #EFF5F1;
-    border-color: var(--admin-forest);
-    color: var(--admin-forest);
+    background: rgba(229, 9, 25, 0.12);
+    border-color: rgba(229, 9, 25, 0.45);
+    color: #FFFFFF;
 }
 
 /* AI Copywriting Bar */
 .ai-copy-bar {
-    background: #F4F8F5;
-    border: 1px solid #DCE7DF;
+    background: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.11);
     border-radius: 12px;
     padding: 12px 16px;
     margin: 14px 0 18px;
@@ -2191,7 +2191,7 @@ textarea.form-control {
 
 .ai-copy-text {
     font-size: 13px;
-    color: #4A5D52;
+    color: #D4D4D8;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -2205,7 +2205,7 @@ textarea.form-control {
 }
 
 .btn-ai-sparkle {
-    background: linear-gradient(135deg, #1A4D2E 0%, #2E7247 100%);
+    background: linear-gradient(135deg, #B80714 0%, #E50919 100%);
     color: #FFFFFF;
     border: none;
     padding: 7px 14px;
@@ -2226,8 +2226,8 @@ textarea.form-control {
 
 .btn-ai-autofill {
     background: #0A0A0D;
-    border: 1px solid #CFDAD3;
-    color: #1E3125;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #E4E4E7;
     padding: 7px 14px;
     border-radius: 8px;
     font-size: 12.5px;
@@ -2237,8 +2237,8 @@ textarea.form-control {
 }
 
 .btn-ai-autofill:hover {
-    border-color: var(--admin-forest);
-    color: var(--admin-forest);
+    border-color: #E50919;
+    color: #FFFFFF;
 }
 
 /* Form Grids */
@@ -2410,25 +2410,25 @@ textarea.form-control {
     color: #FF5C6A;
 }
 .action-icon-btn.btn-view:hover {
-    background: #EDF5F0;
-    border-color: #C8E0D1;
+    background: rgba(229, 9, 25, 0.14);
+    border-color: rgba(229, 9, 25, 0.45);
 }
 
 .action-icon-btn.btn-edit {
-    color: #4A5D52;
+    color: #D4D4D8;
 }
 .action-icon-btn.btn-edit:hover {
-    background: #EFF3F0;
-    border-color: #D2DED6;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.25);
     color: #FFFFFF;
 }
 
 .action-icon-btn.btn-delete {
-    color: #C0392B;
+    color: #F87171;
 }
 .action-icon-btn.btn-delete:hover {
     background: rgba(239, 68, 68, 0.16);
-    border-color: #F8D7DA;
+    border-color: rgba(239, 68, 68, 0.45);
 }
 
 /* ==========================================================================
@@ -2769,7 +2769,7 @@ textarea.form-control {
 }
 
 .catalog-table tr:hover td {
-    background: #FAFBFC;
+    background: #16161C;
 }
 
 .catalog-checkbox {
@@ -3073,8 +3073,8 @@ textarea.form-control {
 }
 
 .btn-emerald-brand:hover {
-    background: #0E2B19;
-    border-color: #0E2B19;
+    background: #C90817;
+    border-color: #C90817;
     color: #FFFFFF;
 }
 
@@ -5181,5 +5181,31 @@ table tr:hover td {
 }
 
 .admin-main-stage [style*="color: #FF5C6A"] {
+    color: #FF6B79 !important;
+}
+
+/* Subcategory pills & table action hover polish */
+.cat-subcat-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 500;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #D4D4D8;
+    line-height: 1.4;
+}
+
+.action-dropdown-menu {
+    z-index: 90 !important;
+    background: #121216 !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55) !important;
+}
+
+.action-menu-item:hover {
+    background: rgba(229, 9, 25, 0.14) !important;
     color: #FFFFFF !important;
 }

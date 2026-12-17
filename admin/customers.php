@@ -234,7 +234,7 @@ if (($dateFrom !== '' || $dateTo !== '') && $dateRangeFilter !== 'custom') {
 $cohortFilter = $_GET['cohort'] ?? null;
 $sortFilter = $_GET['sort'] ?? 'recent';
 $page = max(1, (int)($_GET['page'] ?? 1));
-$perPage = 10;
+$perPage = max(5, min(100, (int)($_GET['per_page'] ?? 10)));
 
 $kpis = CustomerService::getCustomerKpis();
 $directory = CustomerService::getCustomersAdvanced(
@@ -277,7 +277,7 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261209_pb">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261217_pb4">
     <style>
         .customers-kpi-grid {
             display: grid;
@@ -419,10 +419,12 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
             <!-- Filter Toolbar (Matching Mockup) -->
             <div style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 12px; padding: 14px 18px; margin-bottom: 18px;">
                 <form method="GET" action="customers.php" id="customerFilterForm" style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+                    <input type="hidden" name="page" value="1">
+                    <input type="hidden" name="per_page" value="<?= (int)$perPage ?>">
                     <!-- Search Input -->
                     <div style="position: relative; flex: 1; min-width: 240px;">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); pointer-events: none;"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
-                        <input type="text" name="search" placeholder="Search by name, email, phone..." value="<?= htmlspecialchars($search ?? '') ?>" style="width: 100%; padding: 8px 12px 8px 36px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; font-size: 13px; color: #FFFFFF; outline: none; background: #0A0A0D;">
+                        <input type="text" name="search" placeholder="Search by name, email, phone..." value="<?= htmlspecialchars($search ?? '') ?>" oninput="clearTimeout(window._custSearchT); window._custSearchT = setTimeout(() => this.form.submit(), 450);" onkeydown="if(event.key==='Enter'){ clearTimeout(window._custSearchT); this.form.submit(); }" style="width: 100%; padding: 8px 12px 8px 36px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; font-size: 13px; color: #FFFFFF; outline: none; background: #0A0A0D;">
                     </div>
 
                     <!-- Date Range Filter -->
@@ -499,9 +501,9 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
                 </div>
 
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" class="btn-bulk-item" onclick="triggerCustomerBulkAction('send_email')">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path><polyline points="22,6 12,13 2,6"></polyline></svg>
-                        <span>Send Email</span>
+                    <button type="button" class="btn-bulk-item" onclick="promptBulkTag()">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg>
+                        <span>Add Tag</span>
                     </button>
 
                     <div style="position: relative; display: inline-block;">
@@ -509,9 +511,9 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
                             <span>Change Status ▾</span>
                         </button>
-                        <div id="bulkStatusDropdown" style="display: none; position: absolute; left: 0; top: 100%; margin-top: 4px; background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); z-index: 50; width: 140px;">
-                            <button type="button" onclick="triggerCustomerBulkAction('change_status', 'Active')" style="width: 100%; padding: 8px 12px; border: none; background: none; text-align: left; font-size: 13px; cursor: pointer;">Active</button>
-                            <button type="button" onclick="triggerCustomerBulkAction('change_status', 'Inactive')" style="width: 100%; padding: 8px 12px; border: none; background: none; text-align: left; font-size: 13px; cursor: pointer;">Inactive</button>
+                        <div id="bulkStatusDropdown" style="display: none; position: absolute; left: 0; top: 100%; margin-top: 4px; background: #121216; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; box-shadow: 0 12px 28px rgba(0,0,0,0.55); z-index: 60; width: 150px; padding: 4px 0;">
+                            <button type="button" onclick="triggerCustomerBulkAction('change_status', 'Active')" style="width: 100%; padding: 8px 12px; border: none; background: none; text-align: left; font-size: 13px; color: #E4E4E7; cursor: pointer;" onmouseover="this.style.background='rgba(229,9,25,0.14)'" onmouseout="this.style.background='none'">Active</button>
+                            <button type="button" onclick="triggerCustomerBulkAction('change_status', 'Inactive')" style="width: 100%; padding: 8px 12px; border: none; background: none; text-align: left; font-size: 13px; color: #E4E4E7; cursor: pointer;" onmouseover="this.style.background='rgba(229,9,25,0.14)'" onmouseout="this.style.background='none'">Inactive</button>
                         </div>
                     </div>
 
@@ -532,7 +534,7 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
                 
                 <!-- Master Customer Directory Table -->
                 <div class="customers-master-column">
-                    <div style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
+                    <div style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 14px; overflow: visible; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
                         <div class="table-responsive">
                             <table class="dash-table" style="margin: 0;">
                                 <thead>
@@ -575,6 +577,13 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
                                                             <div style="font-weight: 600; color: #FFFFFF; font-size: 13.5px;">
                                                                 <?= htmlspecialchars($c['name']) ?>
                                                             </div>
+                                                            <?php if (!empty($c['tags_array'])): ?>
+                                                                <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px;">
+                                                                    <?php foreach (array_slice($c['tags_array'], 0, 3) as $tg): ?>
+                                                                        <span class="cat-subcat-pill" style="font-size: 10px; padding: 1px 6px;"><?= htmlspecialchars((string)$tg) ?></span>
+                                                                    <?php endforeach; ?>
+                                                                </div>
+                                                            <?php endif; ?>
                                                         </div>
                                                     </div>
                                                 </td>
@@ -641,20 +650,46 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
                                 Showing <?= $directory['from'] ?> to <?= $directory['to'] ?> of <?= number_format($directory['total_count']) ?> customers
                             </div>
 
-                            <div style="display: flex; align-items: center; gap: 6px;">
-                                <?php if ($page > 1): ?>
-                                    <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1])) ?>" class="btn-bulk-item" style="padding: 4px 10px; font-size: 12px;">Previous</a>
-                                <?php endif; ?>
+                            <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+                                <div style="display: flex; align-items: center; gap: 6px; font-size: 12.5px;">
+                                    <span>Rows:</span>
+                                    <select onchange="location.href='?<?= htmlspecialchars(http_build_query(array_merge($_GET, ['page' => 1, 'per_page' => ''])), ENT_QUOTES) ?>' + this.value" style="border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; padding: 3px 8px; font-size: 12px; background: #0A0A0D; color: #E4E4E7; cursor: pointer;">
+                                        <option value="10" <?= ($perPage == 10) ? 'selected' : '' ?>>10</option>
+                                        <option value="25" <?= ($perPage == 25) ? 'selected' : '' ?>>25</option>
+                                        <option value="50" <?= ($perPage == 50) ? 'selected' : '' ?>>50</option>
+                                    </select>
+                                </div>
 
-                                <?php for ($p = 1; $p <= min(5, $directory['total_pages']); $p++): ?>
-                                    <a href="?<?= http_build_query(array_merge($_GET, ['page' => $p])) ?>" class="page-num-btn <?= ($p === $page) ? 'active' : '' ?>">
-                                        <?= $p ?>
-                                    </a>
-                                <?php endfor; ?>
+                                <div style="display: flex; align-items: center; gap: 6px;">
+                                    <?php
+                                    $cTotalPages = max(1, (int)($directory['total_pages'] ?? 1));
+                                    $cStart = max(1, $page - 2);
+                                    $cEnd = min($cTotalPages, $page + 2);
+                                    ?>
+                                    <?php if ($page > 1): ?>
+                                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page - 1, 'per_page' => $perPage])) ?>" class="btn-bulk-item" style="padding: 4px 10px; font-size: 12px;">Previous</a>
+                                    <?php endif; ?>
 
-                                <?php if ($page < $directory['total_pages']): ?>
-                                    <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1])) ?>" class="btn-bulk-item" style="padding: 4px 10px; font-size: 12px;">Next</a>
-                                <?php endif; ?>
+                                    <?php if ($cStart > 1): ?>
+                                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => 1, 'per_page' => $perPage])) ?>" class="page-num-btn">1</a>
+                                        <?php if ($cStart > 2): ?><span style="padding: 0 2px;">...</span><?php endif; ?>
+                                    <?php endif; ?>
+
+                                    <?php for ($p = $cStart; $p <= $cEnd; $p++): ?>
+                                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $p, 'per_page' => $perPage])) ?>" class="page-num-btn <?= ($p === $page) ? 'active' : '' ?>">
+                                            <?= $p ?>
+                                        </a>
+                                    <?php endfor; ?>
+
+                                    <?php if ($cEnd < $cTotalPages): ?>
+                                        <?php if ($cEnd < $cTotalPages - 1): ?><span style="padding: 0 2px;">...</span><?php endif; ?>
+                                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $cTotalPages, 'per_page' => $perPage])) ?>" class="page-num-btn"><?= $cTotalPages ?></a>
+                                    <?php endif; ?>
+
+                                    <?php if ($page < $cTotalPages): ?>
+                                        <a href="?<?= http_build_query(array_merge($_GET, ['page' => $page + 1, 'per_page' => $perPage])) ?>" class="btn-bulk-item" style="padding: 4px 10px; font-size: 12px;">Next</a>
+                                    <?php endif; ?>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -1028,7 +1063,7 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
                         </div>
                         <div class="form-group">
                             <label class="form-label">Phone Number *</label>
-                            <input type="text" name="phone" required placeholder="+91 98765 43210" class="form-control">
+                            <input type="text" name="phone" required placeholder="+91 92968 10932" class="form-control">
                         </div>
                     </div>
 
@@ -1317,6 +1352,10 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
                     document.getElementById('cpAvatar').textContent = c.initials || 'CU';
                     document.getElementById('cpName').textContent = c.name;
                     document.getElementById('cpStatusText').textContent = c.status || 'Active';
+                    const badgeEl = document.getElementById('cpStatusBadge');
+                    if (badgeEl) {
+                        badgeEl.className = 'status-pill-dot ' + ((c.status || 'Active') === 'Active' ? 'paid' : 'pending');
+                    }
                     document.getElementById('cpSince').textContent = m.joined_date || c.created_at;
 
                     // Contact Strip
@@ -1426,6 +1465,127 @@ $activeCustomerDetails = $selectedCustomerId ? CustomerService::getCustomerDetai
                     // Update hidden Customer IDs for inline forms
                     if (document.getElementById('cpAddNoteHiddenCustomerId')) {
                         document.getElementById('cpAddNoteHiddenCustomerId').value = c.id;
+                    }
+
+                    // Populate TAB 2: Orders
+                    const tabOrdersSub = document.getElementById('cpTabOrdersSubtitle');
+                    if (tabOrdersSub) tabOrdersSub.textContent = ords.length + ' order(s)';
+                    const tabOrdersEl = document.getElementById('cpTabOrdersContent');
+                    if (tabOrdersEl) {
+                        if (ords.length === 0) {
+                            tabOrdersEl.innerHTML = '<p style="font-size: 13px; color: #A1A1AA; margin: 0;">No orders found.</p>';
+                        } else {
+                            let fullOrdsHtml = '';
+                            ords.forEach(ord => {
+                                const ordDate = new Date(ord.created_at).toLocaleString('en-IN', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                const amt = Math.round((ord.grand_total_amount || 0) / 100).toLocaleString('en-IN');
+                                fullOrdsHtml += `
+                                    <div style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;">
+                                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                            <div>
+                                                <a href="order-detail.php?id=${encodeURIComponent(ord.id)}" style="font-weight: 700; color: #FF5C6A; text-decoration: none; font-size: 14px;">
+                                                    ${escapeHtml(ord.order_number)}
+                                                </a>
+                                                <div style="font-size: 12px; color: #A1A1AA; margin-top: 2px;">
+                                                    ${escapeHtml(ordDate)} &bull; ${ord.item_count || 1} item(s)
+                                                </div>
+                                            </div>
+                                            <div style="text-align: right;">
+                                                <div style="font-weight: 700; color: #FFFFFF; font-size: 14px;">₹${amt}</div>
+                                                <div style="margin-top: 4px;">
+                                                    <span class="status-pill-dot paid" style="font-size: 10.5px; padding: 1px 7px;">
+                                                        <span class="dot"></span>
+                                                        <span>${escapeHtml(ord.payment_status || 'PENDING')}</span>
+                                                    </span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div style="display: flex; gap: 8px; margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.11); padding-top: 8px;">
+                                            <a href="order-detail.php?id=${encodeURIComponent(ord.id)}" class="btn-bulk-item" style="font-size: 11.5px; padding: 3px 8px;">View Details</a>
+                                            <a href="invoice.php?id=${encodeURIComponent(ord.id)}" target="_blank" class="btn-bulk-item" style="font-size: 11.5px; padding: 3px 8px;">Print Invoice</a>
+                                            <a href="receipt.php?id=${encodeURIComponent(ord.id)}" target="_blank" class="btn-bulk-item" style="font-size: 11.5px; padding: 3px 8px;">Download Receipt</a>
+                                        </div>
+                                    </div>
+                                `;
+                            });
+                            tabOrdersEl.innerHTML = fullOrdsHtml;
+                        }
+                    }
+
+                    // Populate TAB 3: Addresses
+                    const tabAddrsEl = document.getElementById('cpTabAddressesContent');
+                    if (tabAddrsEl) {
+                        if (addrs.length === 0) {
+                            tabAddrsEl.innerHTML = '<p style="font-size: 13px; color: #A1A1AA; margin: 0;">No addresses saved for this customer.</p>';
+                        } else {
+                            let fullAddrsHtml = '';
+                            addrs.forEach(ad => {
+                                fullAddrsHtml += `
+                                    <div style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;">
+                                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                            <div>
+                                                <div style="display: flex; align-items: center; gap: 8px;">
+                                                    <span style="font-weight: 700; color: #FFFFFF; font-size: 13.5px;">${escapeHtml(ad.label || 'Address')}</span>
+                                                    ${ad.is_default ? '<span class="status-pill-dot paid" style="font-size: 10px; padding: 1px 6px;">Default</span>' : ''}
+                                                </div>
+                                                <div style="font-size: 13px; color: #D4D4D8; margin-top: 4px;">
+                                                    ${escapeHtml(ad.address_line1 || '')}${ad.address_line2 ? ', ' + escapeHtml(ad.address_line2) : ''}
+                                                </div>
+                                                <div style="font-size: 13px; color: #D4D4D8;">
+                                                    ${escapeHtml(ad.city || '')}, ${escapeHtml(ad.state || '')} - ${escapeHtml(ad.postal_code || '')}
+                                                </div>
+                                                <div style="font-size: 12px; color: #A1A1AA; margin-top: 3px;">
+                                                    Contact: ${escapeHtml(ad.name || c.name)} (${escapeHtml(ad.phone || c.phone)})
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <form method="POST" action="customers.php" onsubmit="return confirm('Delete this address?')" style="margin: 0;">
+                                                    <input type="hidden" name="action" value="delete_address">
+                                                    <input type="hidden" name="address_id" value="${escapeHtml(ad.id)}">
+                                                    <input type="hidden" name="customer_id" value="${escapeHtml(c.id)}">
+                                                    <button type="submit" class="btn-bulk-item btn-bulk-cancel" style="padding: 3px 8px; font-size: 11.5px;">Delete</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            });
+                            tabAddrsEl.innerHTML = fullAddrsHtml;
+                        }
+                    }
+
+                    // Populate TAB 4: Notes
+                    const tabNotesEl = document.getElementById('cpTabNotesContent');
+                    if (tabNotesEl) {
+                        if (notes.length === 0) {
+                            tabNotesEl.innerHTML = '<p style="font-size: 13px; color: #A1A1AA; margin: 0;">No notes added yet.</p>';
+                        } else {
+                            let fullNotesHtml = '';
+                            notes.forEach(nt => {
+                                const ntDate = new Date(nt.created_at).toLocaleString('en-IN', { month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                                fullNotesHtml += `
+                                    <div style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;">
+                                        <div style="display: flex; justify-content: space-between; align-items: flex-start;">
+                                            <div>
+                                                <div style="font-size: 13px; color: #FFFFFF;">${escapeHtml(nt.note)}</div>
+                                                <div style="font-size: 11px; color: #A1A1AA; margin-top: 4px;">
+                                                    Logged by <strong>${escapeHtml(nt.author_name || 'Staff')}</strong> on ${escapeHtml(ntDate)}
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <form method="POST" action="customers.php" onsubmit="return confirm('Delete this note?')" style="margin: 0;">
+                                                    <input type="hidden" name="action" value="delete_note">
+                                                    <input type="hidden" name="note_id" value="${escapeHtml(nt.id)}">
+                                                    <input type="hidden" name="customer_id" value="${escapeHtml(c.id)}">
+                                                    <button type="submit" class="btn-bulk-item btn-bulk-cancel" style="padding: 2px 7px; font-size: 11px;">✕</button>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `;
+                            });
+                            tabNotesEl.innerHTML = fullNotesHtml;
+                        }
                     }
                 })
                 .catch(err => console.error(err));

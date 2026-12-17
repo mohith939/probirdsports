@@ -582,7 +582,7 @@
             }
 
             // Image Gallery Previews
-            const imgPath = p.image_url || 'assets/images/about-commitment-still-life.jpg';
+            const imgPath = p.image_url || 'Probirdsports logo.png';
             const gal = Array.isArray(p.gallery_images) && p.gallery_images.length ? p.gallery_images.slice(0, 10) : [imgPath];
             this._galleryImages = gal;
             this.renderGalleryPreviews();
@@ -673,7 +673,7 @@
         _appendImageFiles: function(files) {
             if (!files || !files.length) return;
             const current = Array.isArray(this._galleryImages) ? this._galleryImages.slice() : [];
-            const defaultPlaceholder = 'assets/images/about-commitment-still-life.jpg';
+            const defaultPlaceholder = 'Probirdsports logo.png';
             const remainingSlots = 10 - current.filter(x => x !== defaultPlaceholder).length;
             if (remainingSlots <= 0) {
                 if (window.NutronyxToast) window.NutronyxToast.error('Maximum 10 images allowed per product.');
@@ -836,12 +836,17 @@
             this.handleRowCheckbox();
         },
 
-        handleRowCheckbox: function() {
+        handleRowCheckbox: function(changedCb = null) {
+            if (changedCb && changedCb.value) {
+                document.querySelectorAll(`.product-select-checkbox[value="${CSS.escape(changedCb.value)}"]`).forEach(box => {
+                    box.checked = changedCb.checked;
+                });
+            }
             const selected = this.getSelectedIds();
             const badge = document.getElementById('selectedCountBadge');
             const countNum = document.getElementById('selectedCountNumber');
             const allCheckbox = document.getElementById('selectAllCheckbox');
-            const totalBoxes = document.querySelectorAll('.product-select-checkbox').length;
+            const totalBoxes = new Set(Array.from(document.querySelectorAll('.product-select-checkbox')).map(cb => cb.value)).size;
             const bulkBtns = document.getElementById('bulkButtonsGroup');
 
             if (selected.length > 0) {
@@ -869,14 +874,14 @@
             }
 
             if (allCheckbox) {
-                allCheckbox.checked = (selected.length > 0 && selected.length === totalBoxes);
+                allCheckbox.checked = (totalBoxes > 0 && selected.length === totalBoxes);
                 allCheckbox.indeterminate = (selected.length > 0 && selected.length < totalBoxes);
             }
         },
 
         getSelectedIds: function() {
             const checkedBoxes = document.querySelectorAll('.product-select-checkbox:checked');
-            return Array.from(checkedBoxes).map(cb => cb.value);
+            return Array.from(new Set(Array.from(checkedBoxes).map(cb => cb.value)));
         },
 
         executeBulk: function(subAction) {
@@ -1157,7 +1162,7 @@
                     let html = `
                         <div style="display: flex; gap: 18px; margin-bottom: 24px; align-items: flex-start;">
                             <div style="width: 84px; height: 84px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.11); flex-shrink: 0;">
-                                <img src="${p.image_url ? (p.image_url.startsWith('http') || p.image_url.startsWith('/') ? p.image_url : '../' + p.image_url) : '../assets/images/about-commitment-still-life.jpg'}" style="width:100%; height:100%; object-fit:cover;">
+                                <img src="${p.image_url ? (p.image_url.startsWith('http') || p.image_url.startsWith('/') ? p.image_url : '../' + p.image_url) : '../Probirdsports logo.png'}" style="width:100%; height:100%; object-fit:cover;">
                             </div>
                             <div style="flex: 1;">
                                 <div style="display: flex; gap: 8px; align-items: center; margin-bottom: 4px;">
@@ -1286,7 +1291,7 @@
 
             const idx = tbody.querySelectorAll('tr').length;
             const regPrice = document.getElementById('productRegularPrice')?.value || '';
-            const baseSku = (document.getElementById('productSku')?.value || 'NX-PROD').trim();
+            const baseSku = (document.getElementById('productSku')?.value || 'PBS-PROD').trim();
             const defStock = document.getElementById('productStockQty')?.value || '100';
 
             const id = v && v.id ? v.id : '';
@@ -1300,16 +1305,16 @@
             tr.innerHTML = `
                 <td>
                     <input type="hidden" name="variants[${idx}][id]" value="${id}">
-                    <input type="text" name="variants[${idx}][title]" value="${title}" required placeholder="e.g. 200g or 400g" class="form-control" style="font-size:12.5px; padding:6px 10px;">
+                    <input type="text" name="variants[${idx}][title]" value="${title}" required placeholder="e.g. Size 5, 4U, Senior SH" class="form-control" style="font-size:12.5px; padding:6px 10px;">
                 </td>
                 <td>
                     <input type="text" name="variants[${idx}][sku]" value="${sku}" placeholder="Auto SKU" class="form-control" style="font-size:12px; padding:6px 8px; font-family:monospace;">
                 </td>
                 <td>
-                    <input type="number" step="0.01" name="variants[${idx}][price_rupees]" value="${price}" required placeholder="499" class="form-control" style="font-size:12.5px; padding:6px 8px;">
+                    <input type="number" step="0.01" name="variants[${idx}][price_rupees]" value="${price}" required placeholder="1499" class="form-control" style="font-size:12.5px; padding:6px 8px;">
                 </td>
                 <td>
-                    <input type="number" step="0.01" name="variants[${idx}][compare_at_rupees]" value="${comparePrice}" placeholder="e.g. 599" class="form-control" style="font-size:12.5px; padding:6px 8px;">
+                    <input type="number" step="0.01" name="variants[${idx}][compare_at_rupees]" value="${comparePrice}" placeholder="e.g. 1799" class="form-control" style="font-size:12.5px; padding:6px 8px;">
                 </td>
                 <td>
                     <input type="number" name="variants[${idx}][stock_quantity]" value="${stock}" min="0" class="form-control" style="font-size:12.5px; padding:6px 8px;">
@@ -1417,9 +1422,9 @@
             if (submitBtn) submitBtn.textContent = 'Save Category';
 
             const preview = document.getElementById('categoryPhotoPreview');
-            if (preview) preview.src = '../assets/images/about-commitment-still-life.jpg';
+            if (preview) preview.src = '../Probirdsports logo.png';
             const hiddenImg = document.getElementById('categoryImageUrl');
-            if (hiddenImg) hiddenImg.value = 'assets/images/about-commitment-still-life.jpg';
+            if (hiddenImg) hiddenImg.value = 'Probirdsports logo.png';
 
             window.NutronyxModal.open('categoryModal');
         },
@@ -1460,7 +1465,7 @@
             }
             setVal('categorySubcategories', subcatsStr);
 
-            const imgPath = cat.image_url || 'assets/images/about-commitment-still-life.jpg';
+            const imgPath = cat.image_url || 'Probirdsports logo.png';
             const fullImgPath = (imgPath.startsWith('http') || imgPath.startsWith('/')) ? imgPath : ('../' + imgPath);
             const preview = document.getElementById('categoryPhotoPreview');
             if (preview) preview.src = fullImgPath;
@@ -1573,42 +1578,27 @@
             const badge = document.getElementById('catSelectedBadge');
             const countNum = document.getElementById('catSelectedCount');
             const allCheckbox = document.getElementById('selectAllCatCheckbox');
-            const totalBoxes = document.querySelectorAll('.cat-select-checkbox').length;
+            const totalBoxes = new Set(Array.from(document.querySelectorAll('.cat-select-checkbox')).map(cb => cb.value)).size;
             const bulkBtns = document.getElementById('catBulkButtonsGroup');
 
             if (selected.length > 0) {
                 if (badge) badge.style.display = 'inline-flex';
                 if (countNum) countNum.textContent = selected.length;
                 if (bulkBtns) bulkBtns.style.display = 'inline-flex';
-
-                let hasPublished = false;
-                let hasUnpublished = false;
-                selected.forEach(pid => {
-                    const visCb = document.querySelector(`[data-visibility-product-id="${pid}"]`);
-                    if (visCb && visCb.checked) {
-                        hasPublished = true;
-                    } else {
-                        hasUnpublished = true;
-                    }
-                });
-                const pubBtn = document.getElementById('bulkPublishBtn');
-                const unpubBtn = document.getElementById('bulkUnpublishBtn');
-                if (pubBtn) pubBtn.style.display = hasUnpublished ? 'inline-flex' : 'none';
-                if (unpubBtn) unpubBtn.style.display = hasPublished ? 'inline-flex' : 'none';
             } else {
                 if (badge) badge.style.display = 'none';
                 if (bulkBtns) bulkBtns.style.display = 'none';
             }
 
             if (allCheckbox) {
-                allCheckbox.checked = (selected.length > 0 && selected.length === totalBoxes);
+                allCheckbox.checked = (totalBoxes > 0 && selected.length === totalBoxes);
                 allCheckbox.indeterminate = (selected.length > 0 && selected.length < totalBoxes);
             }
         },
 
         getSelectedIds: function() {
             const checked = document.querySelectorAll('.cat-select-checkbox:checked');
-            return Array.from(checked).map(cb => cb.value);
+            return Array.from(new Set(Array.from(checked).map(cb => cb.value)));
         },
 
         bulkAction: function(subAction) {
@@ -1805,7 +1795,7 @@
                 o.items.forEach(it => {
                     const priceR = ((it.unit_price_amount || 0) / 100).toLocaleString('en-IN');
                     const totR = ((it.total_amount || 0) / 100).toLocaleString('en-IN');
-                    const imgUrl = it.product_image_url ? (it.product_image_url.startsWith('http') || it.product_image_url.startsWith('/') ? it.product_image_url : '../' + it.product_image_url) : '../assets/images/about-commitment-still-life.jpg';
+                    const imgUrl = it.product_image_url ? (it.product_image_url.startsWith('http') || it.product_image_url.startsWith('/') ? it.product_image_url : '../' + it.product_image_url) : '../Probirdsports logo.png';
 
                     itemsHtml += `
                         <div style="display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #141418;">
@@ -1935,7 +1925,7 @@
                             <span>${(o.payment_status || 'PAID').toUpperCase()}</span>
                         </div>
                         <div class="tile-subtext" title="${o.payment_method || 'Online'}">
-                            ${o.payment_method || 'Online (Razorpay UPI)'}
+                            ${o.payment_method || 'Cashfree Online'}
                         </div>
                     </div>
 
@@ -2332,42 +2322,32 @@
             const badge = document.getElementById('orderSelectedBadge');
             const countNum = document.getElementById('orderSelectedCount');
             const allCheckbox = document.getElementById('selectAllOrderCheckbox');
-            const totalBoxes = document.querySelectorAll('.order-select-checkbox').length;
+            const allHeaderCheckbox = document.getElementById('selectAllOrderHeaderCheckbox');
+            const totalBoxes = new Set(Array.from(document.querySelectorAll('.order-select-checkbox')).map(cb => cb.value)).size;
             const bulkBtns = document.getElementById('orderBulkButtonsGroup');
 
             if (selected.length > 0) {
                 if (badge) badge.style.display = 'inline-flex';
                 if (countNum) countNum.textContent = selected.length;
                 if (bulkBtns) bulkBtns.style.display = 'inline-flex';
-
-                let hasPublished = false;
-                let hasUnpublished = false;
-                selected.forEach(pid => {
-                    const visCb = document.querySelector(`[data-visibility-product-id="${pid}"]`);
-                    if (visCb && visCb.checked) {
-                        hasPublished = true;
-                    } else {
-                        hasUnpublished = true;
-                    }
-                });
-                const pubBtn = document.getElementById('bulkPublishBtn');
-                const unpubBtn = document.getElementById('bulkUnpublishBtn');
-                if (pubBtn) pubBtn.style.display = hasUnpublished ? 'inline-flex' : 'none';
-                if (unpubBtn) unpubBtn.style.display = hasPublished ? 'inline-flex' : 'none';
             } else {
                 if (badge) badge.style.display = 'none';
                 if (bulkBtns) bulkBtns.style.display = 'none';
             }
 
-            if (allCheckbox) {
-                allCheckbox.checked = (selected.length > 0 && selected.length === totalBoxes);
-                allCheckbox.indeterminate = (selected.length > 0 && selected.length < totalBoxes);
-            }
+            const isAll = (totalBoxes > 0 && selected.length === totalBoxes);
+            const isIndet = (selected.length > 0 && selected.length < totalBoxes);
+            [allCheckbox, allHeaderCheckbox].forEach(cb => {
+                if (cb) {
+                    cb.checked = isAll;
+                    cb.indeterminate = isIndet;
+                }
+            });
         },
 
         getSelectedIds: function() {
             const checked = document.querySelectorAll('.order-select-checkbox:checked');
-            return Array.from(checked).map(cb => cb.value);
+            return Array.from(new Set(Array.from(checked).map(cb => cb.value)));
         },
 
         bulkAction: function(subAction) {

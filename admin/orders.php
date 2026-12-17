@@ -236,12 +236,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 while (($row = fgetcsv($handle)) !== false) {
                     if (count($row) < 4) continue;
                     $custName = trim($row[0] ?? 'Guest Shopper');
-                    $custPhone = trim($row[1] ?? '9876543210');
-                    $amtRupees = (float)($row[2] ?? 449);
+                    $custPhone = trim($row[1] ?? '9296810932');
+                    $amtRupees = (float)($row[2] ?? 1499);
                     $payMethod = strtoupper(trim($row[3] ?? 'COD'));
 
                     $vRow = $db->query("SELECT id FROM product_variants LIMIT 1")->fetch();
-                    $vId = $vRow ? $vRow['id'] : 'var_abc_300g';
+                    $vId = $vRow ? $vRow['id'] : '';
 
                     try {
                         OrderService::createOrder([
@@ -308,10 +308,50 @@ $filters = [
     'per_page' => $perPage,
 ];
 
+// Handle Filtered CSV Export
+if (isset($_GET['export']) && $_GET['export'] === 'filtered_csv') {
+    $exportData = OrderService::getOrdersAdvanced(array_merge($filters, [
+        'page' => 1,
+        'per_page' => 5000,
+    ]));
+    $exportIds = array_column($exportData['orders'] ?? [], 'id');
+    header('Content-Type: text/csv; charset=UTF-8');
+    header('Content-Disposition: attachment; filename="probird_orders_' . strtolower($statusTab) . '_' . date('Ymd_His') . '.csv"');
+    $out = fopen('php://output', 'w');
+    fprintf($out, chr(0xEF) . chr(0xBB) . chr(0xBF));
+    fputcsv($out, ['Order Number', 'Date', 'Customer Name', 'Phone', 'Email', 'Order Status', 'Payment Status', 'Payment Method', 'Fulfillment Status', 'Tracking Number', 'Grand Total (INR)']);
+    foreach (($exportData['orders'] ?? []) as $eo) {
+        fputcsv($out, [
+            $eo['order_number'] ?? '',
+            $eo['created_at'] ?? '',
+            $eo['customer_name'] ?? $eo['shipping_name'] ?? '',
+            $eo['customer_phone'] ?? $eo['shipping_phone'] ?? '',
+            $eo['customer_email'] ?? '',
+            $eo['order_status'] ?? '',
+            $eo['payment_status'] ?? '',
+            $eo['payment_method'] ?? '',
+            $eo['fulfillment_status'] ?? '',
+            $eo['tracking_number'] ?? '',
+            number_format(((int)($eo['grand_total_amount'] ?? 0)) / 100, 2, '.', ''),
+        ]);
+    }
+    fclose($out);
+    exit;
+}
+
 $orderData = OrderService::getOrdersAdvanced($filters);
 $orders = $orderData['orders'];
 $totalOrders = $orderData['total'];
 $totalPages = $orderData['pages'] ?? $orderData['total_pages'] ?? 1;
+
+$ordersQueryExtra = '&search=' . urlencode($search)
+    . '&date_range=' . urlencode($dateRange)
+    . '&payment_status=' . urlencode($paymentFilter)
+    . '&fulfillment_status=' . urlencode($fulfillmentFilter)
+    . '&carrier=' . urlencode($carrierFilter)
+    . '&min_amount=' . ($minAmount !== null ? urlencode((string)$minAmount) : '')
+    . '&max_amount=' . ($maxAmount !== null ? urlencode((string)$maxAmount) : '')
+    . '&per_page=' . $perPage;
 
 // Load products and variants for manual Create Order modal
 $catalogStmt = $db->query("
@@ -336,7 +376,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261209_pb">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261217_pb4">
     <style>
         .order-table-row {
             cursor: pointer;
@@ -487,32 +527,33 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
 
                         <!-- Horizontal Status Tabs Bar (Matching Mockup) -->
                         <div class="order-tabs-bar">
-                            <a href="orders.php?tab=ALL<?= $search ? '&search=' . urlencode($search) : '' ?>" class="order-tab-btn <?= ($statusTab === 'ALL') ? 'active' : '' ?>">
-                                <span>All Orders</span>
-                                <span class="order-tab-counter"><?= number_format($tabCounts['ALL'] ?? 0) ?></span>
+                            <?php
+                            $orderTabList = [
+                                'ALL' => 'All Orders',
+                                'PENDING' => 'Pending',
+                                'PROCESSING' => 'Processing',
+                                'SHIPPED' => 'Shipped',
+                                'DELIVERED' => 'Delivered',
+                                'CANCELLED' => 'Cancelled',
+                            ];
+                            foreach ($orderTabList as $tabKey => $tabLabel):
+                            ?>
+                            <a href="orders.php?tab=<?= urlencode($tabKey) . $ordersQueryExtra ?>" class="order-tab-btn <?= ($statusTab === $tabKey) ? 'active' : '' ?>">
+                                <span><?= $tabLabel ?></span>
+                                <span class="order-tab-counter"><?= number_format($tabCounts[$tabKey] ?? 0) ?></span>
                             </a>
-                            <a href="orders.php?tab=PENDING<?= $search ? '&search=' . urlencode($search) : '' ?>" class="order-tab-btn <?= ($statusTab === 'PENDING') ? 'active' : '' ?>">
-                                <span>Pending</span>
-                                <span class="order-tab-counter"><?= number_format($tabCounts['PENDING'] ?? 0) ?></span>
-                            </a>
-                            <a href="orders.php?tab=PROCESSING<?= $search ? '&search=' . urlencode($search) : '' ?>" class="order-tab-btn <?= ($statusTab === 'PROCESSING') ? 'active' : '' ?>">
-                                <span>Processing</span>
-                                <span class="order-tab-counter"><?= number_format($tabCounts['PROCESSING'] ?? 0) ?></span>
-                            </a>
-                            <a href="orders.php?tab=SHIPPED<?= $search ? '&search=' . urlencode($search) : '' ?>" class="order-tab-btn <?= ($statusTab === 'SHIPPED') ? 'active' : '' ?>">
-                                <span>Shipped</span>
-                                <span class="order-tab-counter"><?= number_format($tabCounts['SHIPPED'] ?? 0) ?></span>
-                            </a>
-                            <a href="orders.php?tab=DELIVERED<?= $search ? '&search=' . urlencode($search) : '' ?>" class="order-tab-btn <?= ($statusTab === 'DELIVERED') ? 'active' : '' ?>">
-                                <span>Delivered</span>
-                                <span class="order-tab-counter"><?= number_format($tabCounts['DELIVERED'] ?? 0) ?></span>
-                            </a>
+                            <?php endforeach; ?>
                         </div>
 
-                        <!-- Filter Toolbar (Matching Mockup: Search | Date [📅 Last 30 Days ⌄] | Payment [All ⌄] | Fulfillment [All ⌄] | [More Filters]) -->
+                        <!-- Filter Toolbar -->
                         <div style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 12px;">
                             <form method="GET" action="orders.php" id="orderFilterForm" style="display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; flex: 1;">
                                 <input type="hidden" name="tab" value="<?= htmlspecialchars($statusTab) ?>">
+                                <input type="hidden" name="page" value="1">
+                                <input type="hidden" name="per_page" value="<?= (int)$perPage ?>">
+                                <?php if ($carrierFilter !== ''): ?><input type="hidden" name="carrier" value="<?= htmlspecialchars($carrierFilter) ?>"><?php endif; ?>
+                                <?php if ($minAmount !== null): ?><input type="hidden" name="min_amount" value="<?= htmlspecialchars((string)$minAmount) ?>"><?php endif; ?>
+                                <?php if ($maxAmount !== null): ?><input type="hidden" name="max_amount" value="<?= htmlspecialchars((string)$maxAmount) ?>"><?php endif; ?>
 
                                 <!-- Search Input -->
                                 <div style="position: relative; min-width: 260px; flex: 1;">
@@ -560,7 +601,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                                 </div>
 
                                 <button type="submit" class="btn-action btn-action-sm" style="display: none;">Filter</button>
-                                <?php if ($search || $dateRange !== 'all' || $paymentFilter || $fulfillmentFilter || $carrierFilter): ?>
+                                <?php if ($search || $dateRange !== 'all' || $paymentFilter || $fulfillmentFilter || $carrierFilter || $minAmount !== null || $maxAmount !== null): ?>
                                     <a href="orders.php?tab=<?= urlencode($statusTab) ?>" style="font-size: 12.5px; color: #EF4444; text-decoration: none; font-weight: 600; padding-bottom: 6px;">Reset</a>
                                 <?php endif; ?>
                             </form>
@@ -577,6 +618,8 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                         <div id="orderMoreFiltersPanel" style="display: <?= ($carrierFilter || $minAmount !== null || $maxAmount !== null) ? 'block' : 'none' ?>; background: #08080A; border: 1px dashed rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 14px 18px; margin-bottom: 16px;">
                             <form method="GET" action="orders.php" style="display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap;">
                                 <input type="hidden" name="tab" value="<?= htmlspecialchars($statusTab) ?>">
+                                <input type="hidden" name="page" value="1">
+                                <input type="hidden" name="per_page" value="<?= (int)$perPage ?>">
                                 <input type="hidden" name="search" value="<?= htmlspecialchars($search) ?>">
                                 <input type="hidden" name="date_range" value="<?= htmlspecialchars($dateRange) ?>">
                                 <input type="hidden" name="payment_status" value="<?= htmlspecialchars($paymentFilter) ?>">
@@ -653,7 +696,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                                 <thead>
                                     <tr style="background: #08080A; border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
                                         <th style="width: 42px; text-align: center; padding: 12px 10px;">
-                                            <span style="display: none;">Select</span>
+                                            <input type="checkbox" id="selectAllOrderHeaderCheckbox" class="nutronyx-checkbox" onchange="window.NutronyxOrder.toggleSelectAll(this)" title="Select all orders on page">
                                         </th>
                                         <th style="min-width: 100px; font-size: 12px; font-weight: 600; color: #A1A1AA;">Order ID</th>
                                         <th style="min-width: 170px; font-size: 12px; font-weight: 600; color: #A1A1AA;">Customer</th>
@@ -763,7 +806,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                                                                target="_blank" 
                                                                onclick="event.stopPropagation();"
                                                                title="Track on Ekart Elite"
-                                                               style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #60A5FA; background: rgba(59, 130, 246, 0.16); border: 1px solid #BFDBFE; border-radius: 4px; padding: 1px 6px; text-decoration: none;">
+                                                               style="display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; color: #60A5FA; background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(96, 165, 250, 0.35); border-radius: 4px; padding: 1px 6px; text-decoration: none;">
                                                                 <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="1" y="3" width="15" height="13"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
                                                                 <span><?= htmlspecialchars($order['tracking_number']) ?></span>
                                                             </a>
@@ -877,9 +920,19 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
 
                             <div style="display: flex; align-items: center; gap: 16px;">
                                 <!-- Rows Per Page Selector -->
+                                <?php
+                                $ordersPageBase = 'orders.php?tab=' . urlencode($statusTab)
+                                    . '&search=' . urlencode($search)
+                                    . '&date_range=' . urlencode($dateRange)
+                                    . '&payment_status=' . urlencode($paymentFilter)
+                                    . '&fulfillment_status=' . urlencode($fulfillmentFilter)
+                                    . '&carrier=' . urlencode($carrierFilter)
+                                    . '&min_amount=' . ($minAmount !== null ? urlencode((string)$minAmount) : '')
+                                    . '&max_amount=' . ($maxAmount !== null ? urlencode((string)$maxAmount) : '');
+                                ?>
                                 <div style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #A1A1AA;">
                                     <span>Rows per page:</span>
-                                    <select onchange="window.location.href = 'orders.php?tab=<?= urlencode($statusTab) ?>&page=1&per_page=' + this.value" class="filter-select" style="padding: 4px 8px; font-size: 12.5px;">
+                                    <select onchange="window.location.href = '<?= htmlspecialchars($ordersPageBase, ENT_QUOTES) ?>&page=1&per_page=' + this.value" class="filter-select" style="padding: 4px 8px; font-size: 12.5px;">
                                         <option value="10" <?= ($perPage == 10) ? 'selected' : '' ?>>10</option>
                                         <option value="25" <?= ($perPage == 25) ? 'selected' : '' ?>>25</option>
                                         <option value="50" <?= ($perPage == 50) ? 'selected' : '' ?>>50</option>
@@ -889,7 +942,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                                 <!-- Page Navigation Buttons -->
                                 <div style="display: flex; gap: 6px; align-items: center;">
                                     <?php if ($page > 1): ?>
-                                        <a href="orders.php?tab=<?= urlencode($statusTab) ?>&page=<?= $page - 1 ?>&per_page=<?= $perPage ?>" class="page-num-btn" title="Previous">&lsaquo;</a>
+                                        <a href="<?= htmlspecialchars($ordersPageBase) ?>&page=<?= $page - 1 ?>&per_page=<?= $perPage ?>" class="page-num-btn" title="Previous">&lsaquo;</a>
                                     <?php else: ?>
                                         <span class="page-num-btn" style="opacity: 0.4; pointer-events: none;">&lsaquo;</span>
                                     <?php endif; ?>
@@ -897,19 +950,24 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                                     <?php if ($totalPages <= 1): ?>
                                         <span class="page-num-btn active">1</span>
                                     <?php else: ?>
-                                        <?php for ($p = 1; $p <= min(3, $totalPages); $p++): ?>
-                                            <a href="orders.php?tab=<?= urlencode($statusTab) ?>&page=<?= $p ?>&per_page=<?= $perPage ?>" class="page-num-btn <?= ($page === $p) ? 'active' : '' ?>"><?= $p ?></a>
+                                        <?php
+                                        $oStart = max(1, $page - 2);
+                                        $oEnd = min($totalPages, $page + 2);
+                                        if ($oStart > 1): ?>
+                                            <a href="<?= htmlspecialchars($ordersPageBase) ?>&page=1&per_page=<?= $perPage ?>" class="page-num-btn">1</a>
+                                            <?php if ($oStart > 2): ?><span style="font-size: 12.5px; color: #A1A1AA; padding: 0 2px;">...</span><?php endif; ?>
+                                        <?php endif; ?>
+                                        <?php for ($p = $oStart; $p <= $oEnd; $p++): ?>
+                                            <a href="<?= htmlspecialchars($ordersPageBase) ?>&page=<?= $p ?>&per_page=<?= $perPage ?>" class="page-num-btn <?= ($page === $p) ? 'active' : '' ?>"><?= $p ?></a>
                                         <?php endfor; ?>
-                                        <?php if ($totalPages > 4): ?>
-                                            <span style="font-size: 12.5px; color: #A1A1AA; padding: 0 2px;">...</span>
-                                            <a href="orders.php?tab=<?= urlencode($statusTab) ?>&page=<?= $totalPages ?>&per_page=<?= $perPage ?>" class="page-num-btn <?= ($page === $totalPages) ? 'active' : '' ?>"><?= $totalPages ?></a>
-                                        <?php elseif ($totalPages === 4): ?>
-                                            <a href="orders.php?tab=<?= urlencode($statusTab) ?>&page=4&per_page=<?= $perPage ?>" class="page-num-btn <?= ($page === 4) ? 'active' : '' ?>">4</a>
+                                        <?php if ($oEnd < $totalPages): ?>
+                                            <?php if ($oEnd < $totalPages - 1): ?><span style="font-size: 12.5px; color: #A1A1AA; padding: 0 2px;">...</span><?php endif; ?>
+                                            <a href="<?= htmlspecialchars($ordersPageBase) ?>&page=<?= $totalPages ?>&per_page=<?= $perPage ?>" class="page-num-btn <?= ($page === $totalPages) ? 'active' : '' ?>"><?= $totalPages ?></a>
                                         <?php endif; ?>
                                     <?php endif; ?>
 
                                     <?php if ($page < $totalPages): ?>
-                                        <a href="orders.php?tab=<?= urlencode($statusTab) ?>&page=<?= $page + 1 ?>&per_page=<?= $perPage ?>" class="page-num-btn" title="Next">&rsaquo;</a>
+                                        <a href="<?= htmlspecialchars($ordersPageBase) ?>&page=<?= $page + 1 ?>&per_page=<?= $perPage ?>" class="page-num-btn" title="Next">&rsaquo;</a>
                                     <?php else: ?>
                                         <span class="page-num-btn" style="opacity: 0.4; pointer-events: none;">&rsaquo;</span>
                                     <?php endif; ?>
@@ -941,6 +999,17 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                             ));
                             $fullAddressJs = addslashes($fullAddress);
                             $shipment = !empty($o['shipments']) ? $o['shipments'][0] : null;
+                            $shipUrl = '';
+                            if ($shipment) {
+                                $sCarrierLower = strtolower($shipment['carrier_name'] ?? $shipment['carrier'] ?? 'ekart logistics');
+                                $sAwb = $shipment['tracking_number'] ?? '';
+                                $shipUrl = $shipment['tracking_url'] ?? '';
+                                if (empty($shipUrl) && !empty($sAwb)) {
+                                    $shipUrl = str_contains($sCarrierLower, 'delhivery')
+                                        ? 'https://www.delhivery.com/track/package/' . urlencode($sAwb)
+                                        : 'https://app.elite.ekartlogistics.in/track/' . urlencode($sAwb);
+                                }
+                            }
                         ?>
                         <!-- Header with Order Number, Date, Status Pill, Close -->
                         <div class="order-workspace-header">
@@ -979,7 +1048,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                                     <span><?= htmlspecialchars(strtoupper($o['payment_status'] ?? 'PAID')) ?></span>
                                 </div>
                                 <div class="tile-subtext" title="<?= htmlspecialchars($o['payment_method'] ?? 'Online') ?>">
-                                    <?= htmlspecialchars($o['payment_method'] ?? 'Online (Razorpay UPI)') ?>
+                                    <?= htmlspecialchars($o['payment_method'] ?? 'Cashfree Online') ?>
                                 </div>
                             </div>
 
@@ -1070,7 +1139,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                                                 <?php 
                                                     $itPrice = number_format(($it['unit_price_amount'] ?? 0) / 100);
                                                     $itTotal = number_format(($it['total_amount'] ?? 0) / 100);
-                                                    $imgUrl = !empty($it['product_image_url']) ? (str_starts_with($it['product_image_url'], 'http') || str_starts_with($it['product_image_url'], '/') ? $it['product_image_url'] : '../' . $it['product_image_url']) : '../assets/images/about-commitment-still-life.jpg';
+                                                    $imgUrl = !empty($it['product_image_url']) ? (str_starts_with($it['product_image_url'], 'http') || str_starts_with($it['product_image_url'], '/') ? $it['product_image_url'] : '../' . $it['product_image_url']) : '../Probirdsports logo.png';
                                                 ?>
                                                 <div style="display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #141418;">
                                                     <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
@@ -1264,7 +1333,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                         </div>
                         <div>
                             <label class="form-label" style="display: block; font-size: 12.5px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;">Phone Number *</label>
-                            <input type="text" name="customer_phone" class="form-control" required placeholder="e.g. +91 98765 43210" style="width: 100%; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; font-size: 13px;">
+                            <input type="text" name="customer_phone" class="form-control" required placeholder="e.g. +91 92968 10932" style="width: 100%; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 6px; font-size: 13px;">
                         </div>
                     </div>
 
@@ -1435,7 +1504,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
                     <div style="margin-bottom: 14px;">
                         <label class="form-label" style="display: block; font-size: 12.5px; font-weight: 600; color: #D4D4D8; margin-bottom: 4px;">Return Reason *</label>
                         <select name="return_reason" class="filter-select" style="width: 100%;" required>
-                            <option value="Damaged Seal / Leaked">Damaged Seal / Leaked</option>
+                            <option value="Damaged Gear / Transit Issue">Damaged Gear / Transit Issue</option>
                             <option value="Defective / Quality Issue">Defective / Quality Issue</option>
                             <option value="Wrong Item Delivered">Wrong Item Delivered</option>
                             <option value="Customer Changed Mind">Customer Changed Mind</option>
@@ -1554,7 +1623,7 @@ $initialOrder = $initialOrderId ? OrderService::getOrder($initialOrderId) : null
             <div class="modal-body">
                 <p style="font-size: 13px; color: #D4D4D8; margin-bottom: 14px;">Select the export scope for generating the downloadable CSV report:</p>
                 <div style="display: flex; flex-direction: column; gap: 10px;">
-                    <a href="export.php?type=orders" class="btn-action btn-action-outline" style="padding: 10px 14px; text-decoration: none; display: flex; justify-content: space-between; align-items: center; border-radius: 6px;">
+                    <a href="<?= htmlspecialchars($ordersPageBase) ?>&export=filtered_csv" class="btn-action btn-action-outline" style="padding: 10px 14px; text-decoration: none; display: flex; justify-content: space-between; align-items: center; border-radius: 6px;">
                         <span>Export All Filtered Orders (<?= number_format($totalOrders) ?>)</span>
                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
                     </a>

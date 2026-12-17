@@ -79,7 +79,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $status = strtoupper(trim((string)($_POST['status'] ?? 'ACTIVE')));
         $isFeatured = !empty($_POST['is_featured']) ? 1 : 0;
         $subcategories = trim((string)($_POST['subcategories'] ?? ''));
-        $imageUrl = trim((string)($_POST['image_url'] ?? 'assets/images/about-commitment-still-life.jpg'));
+        $imageUrl = trim((string)($_POST['image_url'] ?? 'Probirdsports logo.png'));
 
         // Handle uploaded file
         if (isset($_FILES['category_image_file']) && $_FILES['category_image_file']['error'] === UPLOAD_ERR_OK) {
@@ -247,7 +247,7 @@ $endNum = min($page * $perPage, $totalCategories);
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261209_pb">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261217_pb4">
     <style>
         .product-page-header {
             display: flex;
@@ -382,6 +382,15 @@ $endNum = min($page * $perPage, $totalCategories);
                         </select>
                     </div>
 
+                    <!-- Featured Filter -->
+                    <div>
+                        <select name="featured" class="catalog-select" onchange="this.form.submit()">
+                            <option value="all" <?= ($featuredRaw === '' || $featuredRaw === 'all') ? 'selected' : '' ?>>All Visibility</option>
+                            <option value="1" <?= ($featuredRaw === '1') ? 'selected' : '' ?>>Featured Only</option>
+                            <option value="0" <?= ($featuredRaw === '0') ? 'selected' : '' ?>>Standard Only</option>
+                        </select>
+                    </div>
+
                     <!-- Reset Button -->
                     <a href="categories.php" class="btn-emerald-outline" style="padding: 9px 12px; height: 40px; display: inline-flex; align-items: center; justify-content: center;" title="Reset filters">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
@@ -467,25 +476,43 @@ $endNum = min($page * $perPage, $totalCategories);
                             $rawImg = $cat['image_url'] ?? '';
                             $thumbSrc = ($rawImg !== '' && (str_starts_with($rawImg, 'http') || str_starts_with($rawImg, '/'))) 
                                 ? $rawImg 
-                                : ($rawImg !== '' ? ('../' . $rawImg) : '../assets/images/about-commitment-still-life.jpg');
+                                : ($rawImg !== '' ? ('../' . $rawImg) : '../Probirdsports logo.png');
+                            $subcatsList = json_decode((string)($cat['subcategories_json'] ?? '[]'), true);
+                            if (!is_array($subcatsList)) $subcatsList = [];
                         ?>
                             <div class="cat-card-item">
-                                <div style="height: 140px; background: #08080A; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;">
-                                    <img src="<?= htmlspecialchars($thumbSrc) ?>" alt="<?= htmlspecialchars($cat['name']) ?>" style="width: 100%; height: 100%; object-fit: cover;" onerror="this.onerror=null; this.src='../assets/images/about-commitment-still-life.jpg';">
-                                    <span style="position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.65); color: #FFF; font-size: 11px; padding: 3px 8px; border-radius: 12px; font-weight: 600;">
+                                <div style="height: 150px; background: #08080A; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;">
+                                    <img src="<?= htmlspecialchars($thumbSrc) ?>" alt="<?= htmlspecialchars($cat['name']) ?>" style="width: 100%; height: 100%; object-fit: cover; cursor: pointer;" onclick="window.NutronyxCategory.openEditFromRow('<?= htmlspecialchars($cat['id']) ?>')" onerror="this.onerror=null; this.src='../Probirdsports logo.png';">
+                                    <label onclick="event.stopPropagation();" style="position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: rgba(10, 10, 13, 0.85); border: 1px solid rgba(255, 255, 255, 0.16); cursor: pointer;">
+                                        <input type="checkbox" class="catalog-checkbox cat-select-checkbox" value="<?= htmlspecialchars($cat['id']) ?>" onchange="window.NutronyxCategory.handleRowCheckbox()">
+                                    </label>
+                                    <span style="position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.72); color: #FFF; font-size: 11px; padding: 3px 9px; border-radius: 999px; font-weight: 600; border: 1px solid rgba(255,255,255,0.12);">
                                         <?= (int)$cat['product_count'] ?> Products
                                     </span>
+                                    <?php if ($isFeat): ?>
+                                        <span style="position: absolute; bottom: 8px; left: 10px; background: rgba(229, 9, 25, 0.88); color: #FFF; font-size: 10px; padding: 2px 8px; border-radius: 999px; font-weight: 700; letter-spacing: 0.03em;">Featured</span>
+                                    <?php endif; ?>
                                 </div>
                                 <div style="padding: 16px; flex: 1; display: flex; flex-direction: column; justify-content: space-between;">
                                     <div>
-                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                                            <h3 style="font-size: 16px; font-weight: 700; color: #FFFFFF; margin: 0; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px;">
+                                            <h3 style="font-size: 16px; font-weight: 700; color: #FFFFFF; margin: 0; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; cursor: pointer;" onclick="window.NutronyxCategory.openEditFromRow('<?= htmlspecialchars($cat['id']) ?>')">
                                                 <?= htmlspecialchars($cat['name']) ?>
                                             </h3>
                                         </div>
                                         <p style="font-size: 12.5px; color: #A1A1AA; margin: 0 0 10px; line-height: 1.4;">
-                                            <?= htmlspecialchars($cat['description'] ?? 'No description provided.') ?>
+                                            <?= htmlspecialchars($cat['description'] ?: 'Sports equipment collection and catalog grouping.') ?>
                                         </p>
+                                        <?php if (!empty($subcatsList)): ?>
+                                            <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px;">
+                                                <?php foreach (array_slice($subcatsList, 0, 4) as $sc): ?>
+                                                    <span class="cat-subcat-pill"><?= htmlspecialchars((string)$sc) ?></span>
+                                                <?php endforeach; ?>
+                                                <?php if (count($subcatsList) > 4): ?>
+                                                    <span class="cat-subcat-pill">+<?= count($subcatsList) - 4 ?></span>
+                                                <?php endif; ?>
+                                            </div>
+                                        <?php endif; ?>
                                     </div>
 
                                     <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #141418; padding-top: 12px; margin-top: 10px;">
@@ -494,7 +521,7 @@ $endNum = min($page * $perPage, $totalCategories);
                                             <span><?= $isAct ? 'Active' : 'Draft' ?></span>
                                         </span>
                                         <div style="display: flex; gap: 8px;">
-                                            <a href="products.php?category_id=<?= urlencode($cat['id']) ?>" class="btn-bulk-action" style="padding: 4px 8px; font-size: 11.5px;">View Products</a>
+                                            <a href="products.php?category=<?= urlencode($cat['id']) ?>" class="btn-bulk-action" style="padding: 4px 8px; font-size: 11.5px;">Products</a>
                                             <button type="button" class="btn-bulk-action" style="padding: 4px 8px; font-size: 11.5px;" onclick="window.NutronyxCategory.openEditFromRow('<?= htmlspecialchars($cat['id']) ?>')">Edit</button>
                                         </div>
                                     </div>
@@ -512,8 +539,10 @@ $endNum = min($page * $perPage, $totalCategories);
                     <table class="catalog-table">
                         <thead>
                             <tr>
-                                <th style="width: 40px; text-align: center;"></th>
-                                <th>Category</th>
+                                <th style="width: 40px; text-align: center;">
+                                    <input type="checkbox" id="selectAllCatCheckbox" class="catalog-checkbox" onchange="window.NutronyxCategory.toggleSelectAll(this)" title="Select all categories on page">
+                                </th>
+                                <th>Category &amp; Subcategories</th>
                                 <th style="text-align: center;">Products</th>
                                 <th style="text-align: center;">Status</th>
                                 <th style="text-align: right; padding-right: 20px;">Actions</th>
@@ -538,33 +567,47 @@ $endNum = min($page * $perPage, $totalCategories);
                                     $rawImg = $cat['image_url'] ?? '';
                                     $thumbSrc = ($rawImg !== '' && (str_starts_with($rawImg, 'http') || str_starts_with($rawImg, '/'))) 
                                         ? $rawImg 
-                                        : ($rawImg !== '' ? ('../' . $rawImg) : '../assets/images/about-commitment-still-life.jpg');
+                                        : ($rawImg !== '' ? ('../' . $rawImg) : '../Probirdsports logo.png');
+                                    $subcatsList = json_decode((string)($cat['subcategories_json'] ?? '[]'), true);
+                                    if (!is_array($subcatsList)) $subcatsList = [];
                                 ?>
                                     <tr id="row-<?= htmlspecialchars($cat['id']) ?>">
                                         <td style="text-align: center;">
                                             <input type="checkbox" class="catalog-checkbox cat-select-checkbox" value="<?= htmlspecialchars($cat['id']) ?>" onchange="window.NutronyxCategory.handleRowCheckbox()">
                                         </td>
 
-                                        <!-- Category (Image + Name + Description) -->
+                                        <!-- Category (Image + Name + Description + Subcategories) -->
                                         <td>
                                             <div style="display: flex; align-items: center; gap: 14px;">
                                                 <div class="category-thumb-circle" style="cursor: pointer;" onclick="window.NutronyxCategory.openEditFromRow('<?= htmlspecialchars($cat['id']) ?>')">
-                                                    <img src="<?= htmlspecialchars($thumbSrc) ?>" alt="<?= htmlspecialchars($cat['name']) ?>" onerror="this.onerror=null; this.src='../assets/images/about-commitment-still-life.jpg';">
+                                                    <img src="<?= htmlspecialchars($thumbSrc) ?>" alt="<?= htmlspecialchars($cat['name']) ?>" onerror="this.onerror=null; this.src='../Probirdsports logo.png';">
                                                 </div>
                                                 <div>
-                                                    <div style="font-weight: 600; color: #FFFFFF; font-size: 14px; cursor: pointer;" onclick="window.NutronyxCategory.openEditFromRow('<?= htmlspecialchars($cat['id']) ?>')">
-                                                        <?= htmlspecialchars($cat['name']) ?>
+                                                    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                                        <span style="font-weight: 600; color: #FFFFFF; font-size: 14px; cursor: pointer;" onclick="window.NutronyxCategory.openEditFromRow('<?= htmlspecialchars($cat['id']) ?>')">
+                                                            <?= htmlspecialchars($cat['name']) ?>
+                                                        </span>
+                                                        <?php if ($isFeat): ?>
+                                                            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; background: rgba(229, 9, 25, 0.14); color: #FF6B79; border: 1px solid rgba(229, 9, 25, 0.35); padding: 1px 7px; border-radius: 999px;">Featured</span>
+                                                        <?php endif; ?>
                                                     </div>
                                                     <div style="font-size: 12px; color: #A1A1AA; margin-top: 2px;">
-                                                        <?= htmlspecialchars($cat['description'] ?? 'No description provided') ?>
+                                                        <?= htmlspecialchars($cat['description'] ?: 'No description provided') ?>
                                                     </div>
+                                                    <?php if (!empty($subcatsList)): ?>
+                                                        <div style="display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px;">
+                                                            <?php foreach ($subcatsList as $sc): ?>
+                                                                <span class="cat-subcat-pill"><?= htmlspecialchars((string)$sc) ?></span>
+                                                            <?php endforeach; ?>
+                                                        </div>
+                                                    <?php endif; ?>
                                                 </div>
                                             </div>
                                         </td>
 
                                         <!-- Products Count -->
                                         <td style="text-align: center; font-weight: 600; color: #FFFFFF; font-size: 14px;">
-                                            <a href="products.php?category_id=<?= urlencode($cat['id']) ?>" style="color: #FFFFFF; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.11); text-underline-offset: 3px;">
+                                            <a href="products.php?category=<?= urlencode($cat['id']) ?>" style="color: #FFFFFF; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, 0.22); text-underline-offset: 3px;">
                                                 <?= (int)$cat['product_count'] ?> products
                                             </a>
                                         </td>
@@ -589,11 +632,11 @@ $endNum = min($page * $perPage, $totalCategories);
                                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
                                                         <span>Edit Category</span>
                                                     </button>
-                                                    <a href="products.php?category_id=<?= urlencode($cat['id']) ?>" class="action-menu-item">
+                                                    <a href="products.php?category=<?= urlencode($cat['id']) ?>" class="action-menu-item">
                                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>
                                                         <span>View Products (<?= (int)$cat['product_count'] ?>)</span>
                                                     </a>
-                                                    <a href="../shop.php?category=<?= urlencode($cat['slug']) ?>" target="_blank" class="action-menu-item">
+                                                    <a href="../shop?category=<?= urlencode($cat['slug']) ?>" target="_blank" class="action-menu-item">
                                                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
                                                         <span>Preview Storefront</span>
                                                     </a>
@@ -632,17 +675,18 @@ $endNum = min($page * $perPage, $totalCategories);
                     </div>
 
                     <div class="pagination-pages">
-                        <a href="<?= ($page > 1) ? '?page=' . ($page - 1) . '&per_page=' . $perPage . '&search=' . urlencode($search) . '&status=' . urlencode($status) . '&sort=' . urlencode($sortBy) . '&view=' . urlencode($viewMode) : '#' ?>" class="page-btn <?= ($page <= 1) ? 'disabled' : '' ?>" title="Previous page">
+                        <?php $catQueryExtra = '&per_page=' . $perPage . '&search=' . urlencode($search) . '&status=' . urlencode($status) . '&featured=' . urlencode((string)$featuredRaw) . '&sort=' . urlencode($sortBy) . '&view=' . urlencode($viewMode); ?>
+                        <a href="<?= ($page > 1) ? '?page=' . ($page - 1) . $catQueryExtra : '#' ?>" class="page-btn <?= ($page <= 1) ? 'disabled' : '' ?>" title="Previous page">
                             &lsaquo;
                         </a>
 
                         <?php for ($p = 1; $p <= $totalPages; $p++): ?>
-                            <a href="?page=<?= $p ?>&per_page=<?= $perPage ?>&search=<?= urlencode($search) ?>&status=<?= urlencode($status) ?>&sort=<?= urlencode($sortBy) ?>&view=<?= urlencode($viewMode) ?>" class="page-btn <?= ($p === $page) ? 'active' : '' ?>">
+                            <a href="?page=<?= $p . $catQueryExtra ?>" class="page-btn <?= ($p === $page) ? 'active' : '' ?>">
                                 <?= $p ?>
                             </a>
                         <?php endfor; ?>
 
-                        <a href="<?= ($page < $totalPages) ? '?page=' . ($page + 1) . '&per_page=' . $perPage . '&search=' . urlencode($search) . '&status=' . urlencode($status) . '&sort=' . urlencode($sortBy) . '&view=' . urlencode($viewMode) : '#' ?>" class="page-btn <?= ($page >= $totalPages) ? 'disabled' : '' ?>" title="Next page">
+                        <a href="<?= ($page < $totalPages) ? '?page=' . ($page + 1) . $catQueryExtra : '#' ?>" class="page-btn <?= ($page >= $totalPages) ? 'disabled' : '' ?>" title="Next page">
                             &rsaquo;
                         </a>
                     </div>
@@ -665,19 +709,19 @@ $endNum = min($page * $perPage, $totalCategories);
             <form id="categoryForm" method="POST" action="categories.php" enctype="multipart/form-data">
                 <input type="hidden" name="action" id="categoryFormAction" value="create_category">
                 <input type="hidden" name="category_id" id="categoryIdField" value="">
-                <input type="hidden" name="image_url" id="categoryImageUrl" value="assets/images/about-commitment-still-life.jpg">
+                <input type="hidden" name="image_url" id="categoryImageUrl" value="Probirdsports logo.png">
 
                 <div class="modal-body" style="padding: 24px; max-height: calc(85vh - 120px); overflow-y: auto;">
                     <div style="display: grid; grid-template-columns: 1fr 140px; gap: 20px; margin-bottom: 18px;">
                         <div>
                             <div class="form-group" style="margin-bottom: 14px;">
                                 <label class="form-label" style="font-weight: 600;">Category Name *</label>
-                                <input type="text" name="name" id="categoryName" required class="form-control" placeholder="e.g. Health Blends, Raw Powders..." onkeyup="if(!document.getElementById('categoryIdField').value){ document.getElementById('categorySlug').value = this.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }">
+                                <input type="text" name="name" id="categoryName" required class="form-control" placeholder="e.g. Cricket Gear, Football Gear..." onkeyup="if(!document.getElementById('categoryIdField').value){ document.getElementById('categorySlug').value = this.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }">
                             </div>
 
                             <div class="form-group">
                                 <label class="form-label" style="font-weight: 600;">Slug (URL Identifier)</label>
-                                <input type="text" name="slug" id="categorySlug" class="form-control" placeholder="health-blends">
+                                <input type="text" name="slug" id="categorySlug" class="form-control" placeholder="cricket-gear">
                             </div>
                         </div>
 
@@ -685,7 +729,7 @@ $endNum = min($page * $perPage, $totalCategories);
                         <div style="text-align: center;">
                             <label class="form-label" style="font-weight: 600; display: block; margin-bottom: 6px;">Image</label>
                             <div style="width: 120px; height: 120px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.11); background: #08080A; overflow: hidden; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; cursor: pointer;" onclick="document.getElementById('categoryFileInput').click()">
-                                <img id="categoryPhotoPreview" src="../assets/images/about-commitment-still-life.jpg" alt="Preview" style="width: 100%; height: 100%; object-fit: contain; padding: 4px;">
+                                <img id="categoryPhotoPreview" src="../Probirdsports logo.png" alt="Preview" style="width: 100%; height: 100%; object-fit: contain; padding: 4px;">
                             </div>
                             <input type="file" id="categoryFileInput" name="category_image_file" accept="image/*" style="display: none;" onchange="window.NutronyxCategory.handleImageSelect(this)">
                             <button type="button" class="btn-bulk-action" style="font-size: 11px; padding: 4px 10px;" onclick="document.getElementById('categoryFileInput').click()">Upload File</button>
@@ -705,7 +749,12 @@ $endNum = min($page * $perPage, $totalCategories);
                                 <option value="DRAFT">Draft (Hidden)</option>
                             </select>
                         </div>
-                        <input type="hidden" name="is_featured" id="categoryIsFeatured" value="0">
+                        <div class="form-group" style="display: flex; align-items: flex-end;">
+                            <label style="display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; background: #08080A; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px; cursor: pointer; width: 100%; font-size: 13px; color: #E4E4E7;">
+                                <input type="checkbox" name="is_featured" id="categoryIsFeatured" value="1" class="catalog-checkbox">
+                                <span>Feature on Homepage</span>
+                            </label>
+                        </div>
                     </div>
 
                     <div class="form-group">
