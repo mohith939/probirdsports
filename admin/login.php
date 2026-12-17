@@ -152,7 +152,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,400;1,500;1,600&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <!-- Scoped Admin Stylesheet -->
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261209_pb">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261217_pb">
 </head>
 <body class="admin-body">
 
@@ -232,7 +232,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                                 <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                             </svg>
                         </div>
-                        <span class="admin-feature-label">Reports</span>
+                        <span class="admin-feature-label">Bulk Orders</span>
                     </div>
                 </div>
             </div>
