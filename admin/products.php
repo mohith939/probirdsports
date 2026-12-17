@@ -882,8 +882,8 @@ $page = $pageNum;
             <form method="POST" action="products.php" id="productForm">
                 <input type="hidden" name="action" id="productFormAction" value="create_product">
                 <input type="hidden" name="product_id" id="productIdField" value="">
-                <input type="hidden" name="image_url" id="productImageUrl" value="assets/images/about-commitment-still-life.jpg">
-                <input type="hidden" name="gallery_images_json" id="productGalleryJson" value='["assets/images/about-commitment-still-life.jpg"]'>
+                <input type="hidden" name="image_url" id="productImageUrl" value="">
+                <input type="hidden" name="gallery_images_json" id="productGalleryJson" value='[]'>
 
                 <div class="modal-body">
                     
@@ -900,7 +900,7 @@ $page = $pageNum;
                                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                             </div>
                             <div class="dropzone-title"><strong>Click to upload</strong> or drag product photos here (select multiple)</div>
-                            <div class="dropzone-subtext">PNG, JPG, WebP up to 15 MB &middot; <span id="productImageCount">1</span>/10 used</div>
+                            <div class="dropzone-subtext">PNG, JPG, WebP up to 15 MB &middot; <span id="productImageCount">0</span>/10 used</div>
                         </div>
 
                         <div id="productGalleryList" style="margin-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;"></div>
@@ -912,7 +912,7 @@ $page = $pageNum;
                     <!-- 2. NAME & SLUG -->
                     <div class="form-group" style="margin-top: 18px;">
                         <label class="form-label">Product name *</label>
-                        <input type="text" name="title" id="productTitle" required class="form-control" placeholder="e.g. ABC+ Health Blend" onkeyup="window.NutronyxProduct.syncSlug()">
+                        <input type="text" name="title" id="productTitle" required class="form-control" placeholder="e.g. English Willow Cricket Bat" onkeyup="window.NutronyxProduct.syncSlug()">
                     </div>
 
                     <input type="hidden" name="slug" id="productSlug">
@@ -925,7 +925,7 @@ $page = $pageNum;
 
                     <div class="form-group">
                         <label class="form-label">Full description</label>
-                        <textarea name="description" id="productFullDesc" class="form-control" rows="4" placeholder="Comprehensive product story, ingredients, formulation benefits, and usage instructions..."></textarea>
+                        <textarea name="description" id="productFullDesc" class="form-control" rows="4" placeholder="Detailed product specifications, materials, sizing, and match-play benefits..."></textarea>
                     </div>
 
                     <!-- 4. CATEGORY -->
@@ -943,8 +943,8 @@ $page = $pageNum;
                     <!-- 4.1 PRODUCT BADGE -->
                     <div class="form-group">
                         <label class="form-label">Product Badge</label>
-                        <input type="text" name="badge" id="productBadge" class="form-control" placeholder="e.g. 100% Natural Ingredients" value="100% Natural Ingredients">
-                        <span style="font-size: 11px; color: #A1A1AA; margin-top: 3px; display: block;">Displays in pill on the product card (e.g. 100% Natural Ingredients)</span>
+                        <input type="text" name="badge" id="productBadge" class="form-control" placeholder="e.g. Pro-Grade Equipment" value="Pro-Grade Equipment">
+                        <span style="font-size: 11px; color: #A1A1AA; margin-top: 3px; display: block;">Displays in pill on the product card (e.g. Pro-Grade Equipment)</span>
                     </div>
 
                     <!-- 5. HIDDEN PRICING & SKU DEFAULTS (Managed per variant below) -->

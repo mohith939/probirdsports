@@ -450,7 +450,7 @@
             if (submitBtn) submitBtn.textContent = 'Save Product';
 
             // Reset gallery images
-            this._galleryImages = ['assets/images/about-commitment-still-life.jpg'];
+            this._galleryImages = [];
             this.renderGalleryPreviews();
 
             // Form Fields
@@ -463,7 +463,7 @@
             setVal('productCostPrice', '');
             setVal('productSku', '');
             setVal('productStatus', 'ACTIVE');
-            setVal('productBadge', '100% Natural Ingredients');
+            setVal('productBadge', 'Pro-Grade Equipment');
             setVal('productStockQty', '100');
             setChecked('productVisStore', true);
             setChecked('productVisCat', true);
@@ -618,10 +618,10 @@
             const countEl = document.getElementById('productImageCount');
 
             const imgs = (this._galleryImages || []).filter(Boolean).slice(0, 10);
-            const primary = imgs[0] || 'assets/images/about-commitment-still-life.jpg';
+            const primary = imgs[0] || '';
             if (hiddenUrl) hiddenUrl.value = primary;
-            if (hiddenJson) hiddenJson.value = JSON.stringify(imgs.length ? imgs : [primary]);
-            if (countEl) countEl.textContent = String(imgs.length || 1);
+            if (hiddenJson) hiddenJson.value = JSON.stringify(imgs);
+            if (countEl) countEl.textContent = String(imgs.length);
 
             if (!list) return;
             list.innerHTML = '';
@@ -667,9 +667,6 @@
         removeGalleryImage: function(idx) {
             if (!this._galleryImages) return;
             this._galleryImages.splice(idx, 1);
-            if (this._galleryImages.length === 0) {
-                this._galleryImages = ['assets/images/about-commitment-still-life.jpg'];
-            }
             this.renderGalleryPreviews();
         },
 
