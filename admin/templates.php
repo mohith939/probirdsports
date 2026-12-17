@@ -304,6 +304,50 @@ $receiptPresets = [
         'width' => '80mm'
     ]
 ];
+
+$requestedPreview = trim((string)($_GET['preview'] ?? ''));
+$previewTheme = ($currentTab === 'invoice' && isset($invoicePresets[$requestedPreview]))
+    ? $requestedPreview
+    : $activeTheme;
+$previewReceiptTheme = ($currentTab === 'receipt' && isset($receiptPresets[$requestedPreview]))
+    ? $requestedPreview
+    : $activeReceiptTheme;
+
+// Real order line items for preview if available
+$previewItems = [];
+if (!empty($sampleOrder['id'])) {
+    try {
+        $oiStmt = $db->prepare("SELECT title, quantity, unit_price_amount, total_amount FROM order_items WHERE order_id = :oid LIMIT 4");
+        $oiStmt->execute([':oid' => $sampleOrder['id']]);
+        foreach ($oiStmt->fetchAll(PDO::FETCH_ASSOC) as $oi) {
+            $previewItems[] = [
+                'title' => (string)$oi['title'],
+                'qty'   => max(1, (int)$oi['quantity']),
+                'rate'  => ((int)$oi['unit_price_amount']) / 100,
+                'total' => ((int)$oi['total_amount']) / 100,
+            ];
+        }
+    } catch (\Throwable $e) {}
+}
+if (empty($previewItems)) {
+    $previewItems = [
+        ['title' => 'English Willow Cricket Bat', 'qty' => 2, 'rate' => 749.00, 'total' => 1498.00],
+        ['title' => 'Match Football (Size 5)',   'qty' => 1, 'rate' => 299.00, 'total' => 299.00],
+    ];
+}
+$previewSubtotal = array_reduce($previewItems, static fn(float $acc, array $r): float => $acc + $r['total'], 0.0);
+$previewGstAmt = $hasGst ? round($previewSubtotal * 0.05, 2) : 0.0;
+$previewGrandTotal = $previewSubtotal + $previewGstAmt;
+
+$invPrimary = (!empty($invTpl['primary_color']) && preg_match('/^#[0-9A-Fa-f]{6}$/', (string)$invTpl['primary_color'])) ? (string)$invTpl['primary_color'] : '#E50919';
+$recPrimary = (!empty($recTpl['primary_color']) && preg_match('/^#[0-9A-Fa-f]{6}$/', (string)$recTpl['primary_color'])) ? (string)$recTpl['primary_color'] : '#E50919';
+$invHeaderTitle = trim((string)($invTpl['custom_header_title'] ?? '')) ?: ($hasGst ? 'TAX INVOICE' : 'INVOICE');
+$invFooterNote = trim((string)($invTpl['custom_footer_note'] ?? '')) ?: 'Thank you for choosing ProBird Sports!';
+$recFooterNote = trim((string)($recTpl['custom_footer_note'] ?? '')) ?: 'Thank you for visiting ProBird Sports!';
+$invShowLogo = !empty($invTpl['show_logo']) && !empty($invTpl['logo_url']);
+$invShowSignatory = !isset($invTpl['show_signatory']) || !empty($invTpl['show_signatory']);
+$invShowPayment = !isset($invTpl['show_payment_method']) || !empty($invTpl['show_payment_method']);
+$receiptPreviewIs58 = ($previewReceiptTheme === 'thermal_58mm' || ($previewReceiptTheme !== 'thermal_standard' && ($recTpl['receipt_width'] ?? '80mm') === '58mm'));
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -314,11 +358,11 @@ $receiptPresets = [
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Playfair+Display:wght@500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="../assets/css/admin.css?v=20261209_pb">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=20261217_pb2">
     <style>
         :root {
             --brand-forest: #E50919;
-            --brand-forest-dark: #0F3A1F;
+            --brand-forest-dark: #C90817;
             --brand-forest-light: rgba(229, 9, 25, 0.14);
             --border-light: rgba(255, 255, 255, 0.11);
             --text-dark: #FFFFFF;
@@ -486,27 +530,79 @@ $receiptPresets = [
         }
 
         .template-preset-card {
-            background: #0A0A0D;
+            background: #0E0E13;
             border: 1.5px solid rgba(255, 255, 255, 0.11);
             border-radius: 14px;
             padding: 16px;
             display: flex;
             gap: 14px;
             position: relative;
-            transition: all 0.2s ease;
+            transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
             cursor: pointer;
         }
 
         .template-preset-card:hover {
-            border-color: rgba(255, 255, 255, 0.11);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.04);
+            border-color: rgba(255, 255, 255, 0.24);
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
             transform: translateY(-1px);
         }
 
         .template-preset-card.selected {
             border-color: #22C55E;
-            box-shadow: 0 0 0 1.5px #22C55E, 0 4px 14px rgba(16, 185, 129, 0.14);
-            background: rgba(34, 197, 94, 0.08);
+            box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.35), 0 10px 26px rgba(34, 197, 94, 0.10);
+            background: linear-gradient(135deg, rgba(34, 197, 94, 0.10) 0%, rgba(14, 14, 19, 0.98) 100%);
+        }
+
+        .template-preset-card.previewing:not(.selected) {
+            border-color: #E50919;
+            box-shadow: 0 0 0 1px rgba(229, 9, 25, 0.35), 0 10px 26px rgba(229, 9, 25, 0.08);
+            background: linear-gradient(135deg, rgba(229, 9, 25, 0.09) 0%, rgba(14, 14, 19, 0.98) 100%);
+        }
+
+        #tplSearchInput::placeholder {
+            color: #71717A;
+        }
+        #tplSearchInput:focus,
+        #tplStatusFilter:focus {
+            border-color: #E50919 !important;
+        }
+
+        .card-dropdown-menu {
+            background: #141418 !important;
+            border: 1px solid rgba(255, 255, 255, 0.16) !important;
+            border-radius: 10px !important;
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.65) !important;
+            padding: 4px;
+            right: 0 !important;
+            left: auto !important;
+            bottom: 34px !important;
+            width: 185px !important;
+        }
+        .card-dropdown-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #D4D4D8;
+            text-decoration: none;
+            border-radius: 6px;
+            transition: background 0.15s, color 0.15s;
+        }
+        .card-dropdown-item:hover {
+            background: rgba(255, 255, 255, 0.07);
+            color: #FFFFFF;
+        }
+
+        .tpl-empty-state {
+            display: none;
+            margin-top: 16px;
+            padding: 28px 20px;
+            text-align: center;
+            background: #08080A;
+            border: 1px dashed rgba(255, 255, 255, 0.16);
+            border-radius: 12px;
         }
 
         .preset-radio-indicator {
@@ -554,8 +650,8 @@ $receiptPresets = [
             left: 0;
             right: 0;
             height: 20px;
-            background: linear-gradient(135deg, rgba(20,77,41,0.15) 0%, rgba(34,197,94,0.06) 100%);
-            border-bottom: 0.5px solid rgba(255, 255, 255, 0.11);
+            background: linear-gradient(135deg, rgba(229, 9, 25, 0.25) 0%, rgba(229, 9, 25, 0.06) 100%);
+            border-bottom: 0.5px solid rgba(229, 9, 25, 0.35);
         }
 
         .preset-details {
@@ -825,10 +921,10 @@ $receiptPresets = [
                         <span>Preview Documents</span>
                     </button>
 
-                    <!-- Create Template Primary Button -->
-                    <button type="button" class="btn-create-template" onclick="window.openTemplateEditor('<?= $currentDoc ?>')">
-                        <span style="font-size: 16px; line-height: 1;">+</span>
-                        <span>Create Template</span>
+                    <!-- Customize Active Template Primary Button -->
+                    <button type="button" class="btn-create-template" onclick="window.openTemplateEditor('<?= $currentDoc ?>', '<?= htmlspecialchars($currentDoc === 'receipt' ? $previewReceiptTheme : $previewTheme, ENT_QUOTES, 'UTF-8') ?>')">
+                        <span style="font-size: 14px; line-height: 1;">✎</span>
+                        <span>Customize Template</span>
                     </button>
                 </div>
             </div>
@@ -917,14 +1013,14 @@ $receiptPresets = [
 
                             <div style="display: flex; align-items: center; gap: 10px;">
                                 <div style="position: relative;">
-                                    <input type="text" id="tplSearchInput" placeholder="Search templates..." oninput="window.filterTemplateCards(this.value)" style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 7px 12px 7px 30px; font-size: 12.5px; width: 170px; outline: none;">
+                                    <input type="text" id="tplSearchInput" placeholder="Search templates..." oninput="window.applyTemplateFilters()" style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); color: #FFFFFF; border-radius: 8px; padding: 7px 12px 7px 30px; font-size: 12.5px; width: 170px; outline: none;">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%);">
                                         <circle cx="11" cy="11" r="8"></circle>
                                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                                     </svg>
                                 </div>
 
-                                <select id="tplStatusFilter" onchange="window.filterTemplateStatus(this.value)" style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 7px 12px; font-size: 12.5px; color: #D4D4D8; font-weight: 600; outline: none; cursor: pointer;">
+                                <select id="tplStatusFilter" onchange="window.applyTemplateFilters()" style="background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 7px 12px; font-size: 12.5px; color: #D4D4D8; font-weight: 600; outline: none; cursor: pointer;">
                                     <option value="ALL">All Status</option>
                                     <option value="ACTIVE">Active</option>
                                     <option value="INACTIVE">Inactive</option>
@@ -936,10 +1032,11 @@ $receiptPresets = [
                         <div class="templates-card-grid" id="invoiceCardsContainer">
                             <?php foreach ($invoicePresets as $key => $p): 
                                 $isDefault = ($activeTheme === $key);
+                                $isPreviewing = ($previewTheme === $key);
                                 $isInactive = in_array($key, $disabledThemes, true);
                                 $cardStatus = $isInactive ? 'INACTIVE' : 'ACTIVE';
                             ?>
-                                <div class="template-preset-card <?= $isDefault ? 'selected' : '' ?>" data-preset-id="<?= $key ?>" data-status="<?= $cardStatus ?>" onclick="window.selectPresetCard('invoice', '<?= $key ?>')">
+                                <div class="template-preset-card <?= $isDefault ? 'selected' : '' ?> <?= $isPreviewing ? 'previewing' : '' ?>" data-preset-id="<?= $key ?>" data-status="<?= $cardStatus ?>" onclick="window.previewSpecificPreset('<?= $key ?>')">
                                     <div class="preset-radio-indicator">
                                         <?php if ($isDefault): ?>
                                             <span style="font-size: 12px; font-weight: 900;">✓</span>
@@ -947,27 +1044,37 @@ $receiptPresets = [
                                     </div>
 
                                     <!-- Mini Invoice Thumbnail -->
-                                    <div class="template-mini-thumb">
+                                    <div class="template-mini-thumb" style="<?= $key === 'b2b_wholesale' ? 'border-color: rgba(255,255,255,0.22);' : ($key === 'modern_minimal' ? 'border-color: rgba(255,255,255,0.16);' : '') ?>">
                                         <?php if ($key === 'botanical_luxury'): ?>
                                             <div class="thumb-botanical-header"></div>
+                                        <?php elseif ($key === 'b2b_wholesale'): ?>
+                                            <div style="background: #1B1B22; color: #FFFFFF; font-size: 4.5px; font-weight: 800; text-align: center; padding: 2px; border-radius: 2px; letter-spacing: 0.4px;">COMMERCIAL TAX INV</div>
                                         <?php endif; ?>
-                                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 0.5px solid rgba(255, 255, 255, 0.11); padding-bottom: 3px; margin-top: <?= ($key==='botanical_luxury') ? '14px' : '0' ?>;">
+                                        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: <?= $key === 'classic_executive' ? '1.5px solid #E50919' : '0.5px solid rgba(255, 255, 255, 0.14)' ?>; padding-bottom: 3px; margin-top: <?= ($key === 'botanical_luxury') ? '14px' : '0' ?>;">
                                             <strong style="color: <?= $p['color'] ?>; font-size: 6.5px;">PBS</strong>
                                             <span style="color: #A1A1AA; font-size: 5px;"><?= $hasGst ? 'TAX INV' : 'INVOICE' ?></span>
                                         </div>
-                                        <div style="background: #08080A; padding: 3px; border-radius: 2px; margin: 4px 0;">
-                                            <div style="height: 3px; width: 45px; background: rgba(255, 255, 255, 0.11); border-radius: 1px; margin-bottom: 2px;"></div>
-                                            <div style="height: 2.5px; width: 35px; background: #141418; border-radius: 1px;"></div>
-                                        </div>
-                                        <div style="background: <?= $p['color'] ?>; color: #FFF; padding: 2px 3px; border-radius: 2px; font-size: 5px; font-weight: 700;">
-                                            <span># ITEM &bull; QTY &bull; AMT</span>
+                                        <?php if ($key === 'b2b_wholesale'): ?>
+                                            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2px; border: 0.5px solid rgba(255,255,255,0.18); padding: 2px; margin: 3px 0;">
+                                                <div style="height: 2.5px; background: rgba(255,255,255,0.22); border-radius: 1px;"></div>
+                                                <div style="height: 2.5px; background: rgba(255,255,255,0.14); border-radius: 1px;"></div>
+                                            </div>
+                                        <?php else: ?>
+                                            <div style="background: #08080A; padding: 3px; border-radius: 2px; margin: 4px 0; border: 0.5px solid rgba(255,255,255,0.06);">
+                                                <div style="height: 3px; width: 45px; background: rgba(255, 255, 255, 0.14); border-radius: 1px; margin-bottom: 2px;"></div>
+                                                <div style="height: 2.5px; width: 35px; background: #141418; border-radius: 1px;"></div>
+                                            </div>
+                                        <?php endif; ?>
+                                        <div style="background: <?= $key === 'modern_minimal' ? 'transparent' : ($key === 'b2b_wholesale' ? '#1B1B22' : $p['color']) ?>; color: #FFFFFF; <?= $key === 'modern_minimal' ? 'border-bottom: 1px solid #FFFFFF;' : '' ?> padding: 2px 3px; border-radius: 2px; font-size: 4.8px; font-weight: 700;">
+                                            <span><?= $key === 'b2b_wholesale' ? '# ITEM • HSN • AMT' : '# ITEM • QTY • AMT' ?></span>
                                         </div>
                                         <div style="font-size: 5px; color: #D4D4D8; padding: 2px 0;">
-                                            <div>Cricket Bat ... ₹1,498</div>
-                                            <div>Moringa ... ₹299</div>
+                                            <?php foreach (array_slice($previewItems, 0, 2) as $thumbItem): ?>
+                                                <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><?= htmlspecialchars(substr($thumbItem['title'], 0, 12)) ?> ... ₹<?= number_format($thumbItem['total'], 0) ?></div>
+                                            <?php endforeach; ?>
                                         </div>
-                                        <div style="border-top: 0.5px solid rgba(255, 255, 255, 0.11); padding-top: 2px; text-align: right; font-weight: 700; color: <?= $p['color'] ?>; font-size: 6px;">
-                                            TOTAL: <?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?>
+                                        <div style="border-top: 0.5px solid rgba(255, 255, 255, 0.14); padding-top: 2px; text-align: right; font-weight: 700; color: <?= $p['color'] ?>; font-size: 5.8px;">
+                                            TOTAL: ₹<?= number_format($previewGrandTotal, 2) ?>
                                         </div>
                                     </div>
 
@@ -997,23 +1104,27 @@ $receiptPresets = [
                                                 Last modified: <?= htmlspecialchars($p['modified']) ?>
                                             </div>
                                             <div class="preset-actions-row" onclick="event.stopPropagation()">
-                                                <button type="button" class="btn-card-action" onclick="window.previewSpecificPreset('<?= $key ?>')">
+                                                <button type="button" class="btn-card-action" onclick="window.previewSpecificPreset('<?= $key ?>')" style="<?= $isPreviewing && !$isDefault ? 'border-color: #E50919; color: #FF5C6A;' : '' ?>">
                                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
-                                                    <span>Preview</span>
+                                                    <span><?= $isPreviewing ? 'Previewing' : 'Preview' ?></span>
                                                 </button>
-                                                <button type="button" class="btn-card-action" onclick="window.setAsDefault('invoice', '<?= $key ?>')" style="<?= $isDefault ? 'background: rgba(229, 9, 25, 0.14); color: #FF5C6A; font-weight: 700; border-color: rgba(229, 9, 25, 0.36);' : '' ?>">
+                                                <button type="button" class="btn-card-action" onclick="window.setAsDefault('invoice', '<?= $key ?>')" style="<?= $isDefault ? 'background: rgba(34, 197, 94, 0.14); color: #4ADE80; font-weight: 700; border-color: rgba(34, 197, 94, 0.35);' : '' ?>">
                                                     <span><?= $isDefault ? '★ Active Default' : 'Activate' ?></span>
                                                 </button>
                                                 <div style="position: relative; display: inline-block;">
                                                     <button type="button" class="btn-card-action" onclick="window.toggleCardMenu(this, event)">
                                                         <span>•••</span>
                                                     </button>
-                                                    <div class="card-dropdown-menu" style="display: none; position: absolute; left: 0; bottom: 28px; background: #0A0A0D; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 160px; z-index: 10;">
-                                                        <a href="javascript:void(0)" onclick="window.setAsDefault('invoice', '<?= $key ?>')" style="display: block; padding: 8px 12px; font-size: 12px; font-weight: 600; color: #FF5C6A; text-decoration: none;">★ Set as Default Active</a>
-                                                        <a href="javascript:void(0)" onclick="window.toggleStatusAction('invoice', '<?= $key ?>')" style="display: block; padding: 8px 12px; font-size: 12px; color: #D4D4D8; text-decoration: none;">
-                                                            <?= $isInactive ? '● Activate Template' : '● Set Inactive' ?>
+                                                    <div class="card-dropdown-menu" style="display: none; position: absolute; z-index: 25;">
+                                                        <a href="javascript:void(0)" class="card-dropdown-item" style="color: #4ADE80;" onclick="window.setAsDefault('invoice', '<?= $key ?>')">
+                                                            <span>&#9733;</span><span>Set as Default Active</span>
                                                         </a>
-                                                        
+                                                        <a href="javascript:void(0)" class="card-dropdown-item" onclick="window.openTemplateEditor('invoice', '<?= $key ?>')">
+                                                            <span>&#9998;</span><span>Customize Design</span>
+                                                        </a>
+                                                        <a href="javascript:void(0)" class="card-dropdown-item" style="border-top: 1px solid rgba(255,255,255,0.08); margin-top: 2px; padding-top: 8px;" onclick="window.toggleStatusAction('invoice', '<?= $key ?>')">
+                                                            <span>&bull;</span><span><?= $isInactive ? 'Activate Template' : 'Set Inactive' ?></span>
+                                                        </a>
                                                     </div>
                                                 </div>
                                             </div>
@@ -1022,34 +1133,48 @@ $receiptPresets = [
                                 </div>
                             <?php endforeach; ?>
                         </div>
+
+                        <div id="tplEmptyState" class="tpl-empty-state">
+                            <div style="font-size: 14px; font-weight: 700; color: #FFFFFF; margin-bottom: 4px;">No templates match your filter</div>
+                            <div style="font-size: 12.5px; color: #A1A1AA; margin-bottom: 12px;">Try another keyword or reset your status filter.</div>
+                            <button type="button" class="btn-card-action" onclick="window.resetTemplateFilters()" style="border-color: #E50919; color: #FF5C6A;">Reset Filters</button>
+                        </div>
                     </div>
 
                     <!-- Right: Realistic Document Preview Matching Mockup -->
                     <div class="workspace-right-container">
-                        <div class="preview-header-bar">
-                            <h3 style="font-size: 16px; font-weight: 700; color: #FFFFFF; margin: 0; display: flex; align-items: center; gap: 8px;">
+                        <div class="preview-header-bar" style="gap: 10px; flex-wrap: wrap;">
+                            <h3 style="font-size: 16px; font-weight: 700; color: #FFFFFF; margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                                 <span>Template Preview</span>
-                                <span style="font-size: 11.5px; font-weight: normal; color: #A1A1AA;">(<?= htmlspecialchars($invoicePresets[$activeTheme]['name'] ?? 'Classic Executive') ?>)</span>
+                                <span style="font-size: 11.5px; font-weight: 500; color: #A1A1AA;">(<?= htmlspecialchars($invoicePresets[$previewTheme]['name'] ?? 'Classic Executive') ?>)</span>
+                                <?php if ($previewTheme === $activeTheme): ?>
+                                    <span style="background: rgba(34, 197, 94, 0.14); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700;">&#9733; Active Default</span>
+                                <?php else: ?>
+                                    <button type="button" onclick="window.setAsDefault('invoice', '<?= htmlspecialchars($previewTheme, ENT_QUOTES, 'UTF-8') ?>')" style="background: rgba(34, 197, 94, 0.14); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 6px; padding: 3px 9px; font-size: 11px; font-weight: 700; cursor: pointer;">Set as Default</button>
+                                <?php endif; ?>
                             </h3>
-                            <button type="button" onclick="window.openFullscreenPreview()" title="Open Fullscreen View" style="background: none; border: none; cursor: pointer; color: #A1A1AA; padding: 4px; display: flex; align-items: center;">
-                                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
-                            </button>
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <button type="button" onclick="window.openTemplateEditor('invoice', '<?= htmlspecialchars($previewTheme, ENT_QUOTES, 'UTF-8') ?>')" style="background: #141418; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 7px; cursor: pointer; color: #FFFFFF; padding: 5px 10px; font-size: 11.5px; font-weight: 600;">Customize</button>
+                                <button type="button" onclick="window.openFullscreenPreview('invoice', '<?= htmlspecialchars($previewTheme, ENT_QUOTES, 'UTF-8') ?>')" title="Open Full Print View" style="background: #141418; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 7px; cursor: pointer; color: #D4D4D8; padding: 5px 10px; font-size: 11.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 3 21 3 21 9"></polyline><polyline points="9 21 3 21 3 15"></polyline><line x1="21" y1="3" x2="14" y2="10"></line><line x1="3" y1="21" x2="10" y2="14"></line></svg>
+                                    <span>Print View</span>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- Paper Canvas Realistic Card -->
                         <!-- Paper Canvas Realistic Card with Distinct Preset Layouts -->
-                        <div class="paper-document-card" id="mainInvoicePreviewCanvas" style="<?= ($activeTheme === 'botanical_luxury') ? 'border-top: 5px solid #E50919;' : (($activeTheme === 'modern_minimal') ? 'border: 1px solid rgba(255, 255, 255, 0.11);' : '') ?>">
+                        <div class="paper-document-card" id="mainInvoicePreviewCanvas" style="<?= ($previewTheme === 'botanical_luxury') ? 'border-top: 5px solid ' . htmlspecialchars($invPrimary) . ';' : (($previewTheme === 'modern_minimal') ? 'border: 1px solid rgba(255, 255, 255, 0.14);' : '') ?>">
 
-                            <?php if ($activeTheme === 'b2b_wholesale'): ?>
+                            <?php if ($previewTheme === 'b2b_wholesale'): ?>
                                 <!-- ================= B2B WHOLESALE LIVE PREVIEW ================= -->
-                                <div style="background: #141418; color: #FFF; padding: 6px; text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 1px; border-radius: 3px; margin-bottom: 12px;">
-                                    <?= $hasGst ? 'COMMERCIAL TAX INVOICE' : 'BILL OF SUPPLY / COMMERCIAL INVOICE' ?>
+                                <div style="background: #141418; border: 1px solid rgba(255,255,255,0.12); color: #FFF; padding: 6px; text-align: center; font-size: 10px; font-weight: 800; letter-spacing: 1px; border-radius: 3px; margin-bottom: 12px;">
+                                    <?= htmlspecialchars($invTpl['custom_header_title'] ?: ($hasGst ? 'COMMERCIAL TAX INVOICE' : 'BILL OF SUPPLY / COMMERCIAL INVOICE')) ?>
                                 </div>
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; border: 1px solid #A1A1AA; font-size: 10px; margin-bottom: 12px;">
                                     <div style="padding: 8px; border-right: 1px solid #A1A1AA;">
                                         <strong style="color: #FFFFFF; font-size: 8.5px; text-transform: uppercase;">Consignor (Supplier):</strong>
                                         <div style="font-weight: 800; color: #FFFFFF; font-size: 11px;"><?= htmlspecialchars($invTpl['company_name']) ?></div>
-                                        <div>Whitefield Corridor, Bengaluru</div>
+                                        <div><?= htmlspecialchars($invTpl['company_address']) ?></div>
                                         <?php if ($hasGst): ?><div style="font-weight: 700;"><?= htmlspecialchars($invTpl['tax_id']) ?></div><?php endif; ?>
                                     </div>
                                     <div style="padding: 8px;">
@@ -1074,35 +1199,30 @@ $receiptPresets = [
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        <?php foreach ($previewItems as $pi => $pItem): ?>
                                         <tr>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;">1</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11);"><strong>English Willow Cricket Bat</strong></td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center; font-family: monospace;">2106</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;">2</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: right;">₹749</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: right; font-weight: 700;">₹1,498</td>
+                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;"><?= $pi + 1 ?></td>
+                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11);"><strong><?= htmlspecialchars($pItem['title']) ?></strong></td>
+                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center; font-family: monospace;">9506</td>
+                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;"><?= $pItem['qty'] ?></td>
+                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: right;">₹<?= number_format($pItem['rate'], 0) ?></td>
+                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: right; font-weight: 700;">₹<?= number_format($pItem['total'], 0) ?></td>
                                         </tr>
-                                        <tr>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;">2</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11);"><strong>Match Football (Size 5)</strong></td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center; font-family: monospace;">2106</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: center;">1</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: right;">₹299</td>
-                                            <td style="padding: 5px; border: 1px solid rgba(255, 255, 255, 0.11); text-align: right; font-weight: 700;">₹299</td>
-                                        </tr>
+                                        <?php endforeach; ?>
                                     </tbody>
                                 </table>
                                 <div style="display: flex; justify-content: flex-end; margin-bottom: 12px; font-size: 10px;">
                                     <div style="width: 180px; border: 1px solid #A1A1AA; padding: 6px;">
-                                        <div style="display: flex; justify-content: space-between;"><span>Taxable Value:</span><span>₹1,797.00</span></div>
-                                        <?php if ($hasGst): ?><div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>Total GST (5%):</span><span>₹89.85</span></div><?php endif; ?>
+                                        <div style="display: flex; justify-content: space-between;"><span>Taxable Value:</span><span>₹<?= number_format($previewSubtotal, 2) ?></span></div>
+                                        <?php if ($hasGst): ?><div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>Total GST (5%):</span><span>₹<?= number_format($previewGstAmt, 2) ?></span></div><?php endif; ?>
                                         <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 12px; color: #FFFFFF; border-top: 1px solid #FFFFFF; padding-top: 4px; margin-top: 4px;">
-                                            <span>Invoice Value:</span><span><?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?></span>
+                                            <span>Invoice Value:</span><span>₹<?= number_format($previewGrandTotal, 2) ?></span>
                                         </div>
                                     </div>
                                 </div>
-                                <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #A1A1AA; padding-top: 8px;">
-                                    <div style="font-size: 9px; color: #A1A1AA; max-width: 250px;">Statutory Declaration: All particulars true &amp; correct.</div>
+                                <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(255,255,255,0.18); padding-top: 8px;">
+                                    <div style="font-size: 9px; color: #A1A1AA; max-width: 250px;">Statutory Declaration: All particulars true &amp; correct. <?= htmlspecialchars($invFooterNote) ?></div>
+                                    <?php if ($invShowSignatory): ?>
                                     <div style="text-align: right; width: 140px;">
                                         <?php if (!empty($signatureUrl)): ?>
                                             <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 36px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
@@ -1110,46 +1230,50 @@ $receiptPresets = [
                                         <div style="height: 24px; border-bottom: 1px solid #FFFFFF; margin-bottom: 3px;"></div>
                                         <strong style="color: #FFFFFF; font-size: 10px;"><?= htmlspecialchars($invTpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
                                     </div>
+                                    <?php endif; ?>
                                 </div>
 
-                            <?php elseif ($activeTheme === 'botanical_luxury'): ?>
-                                <!-- ================= BOTANICAL SIGNATURE LIVE PREVIEW (NO LEAF) ================= -->
+                            <?php elseif ($previewTheme === 'botanical_luxury'): ?>
+                                <!-- ================= PROBIRD SIGNATURE LIVE PREVIEW ================= -->
                                 <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid rgba(229, 9, 25, 0.36); padding-bottom: 12px; margin-bottom: 14px;">
                                     <div>
-                                        <div style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 24px; font-weight: 700; color: #FF5C6A; letter-spacing: 0.5px;">
+                                        <?php if ($invShowLogo): ?>
+                                            <img src="../<?= htmlspecialchars($invTpl['logo_url']) ?>" alt="Logo" onerror="this.style.display='none';" style="max-height: 32px; object-fit: contain; margin-bottom: 4px; display: block;">
+                                        <?php endif; ?>
+                                        <div style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 22px; font-weight: 800; color: <?= htmlspecialchars($invPrimary) ?>; letter-spacing: 0.4px;">
                                             <?= htmlspecialchars(!empty($invTpl['brand_name']) ? $invTpl['brand_name'] : 'ProBird Sports') ?>
                                         </div>
-                                        <div style="font-size: 9.5px; color: #FF5C6A; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-style: italic;">
-                                            <?= htmlspecialchars($invTpl['company_name']) ?>
+                                        <div style="font-size: 9.5px; color: #D4D4D8;">
+                                            <?= htmlspecialchars($invTpl['company_name']) ?> &bull; <?= htmlspecialchars($invTpl['company_address']) ?>
                                         </div>
                                         <?php if ($hasGst && !empty($invTpl['tax_id'])): ?>
                                             <div style="font-size: 9.5px; font-weight: 600; color: #FF5C6A; margin-top: 2px;"><?= htmlspecialchars($invTpl['tax_id']) ?></div>
                                         <?php endif; ?>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 16px; font-weight: 700; color: #FF5C6A; letter-spacing: 1px;">
-                                            <?= $hasGst ? 'TAX INVOICE' : 'INVOICE' ?>
+                                        <div style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 15px; font-weight: 800; color: <?= htmlspecialchars($invPrimary) ?>; letter-spacing: 1px;">
+                                            <?= htmlspecialchars($invHeaderTitle) ?>
                                         </div>
-                                        <div style="font-size: 10px; color: #D4D4D8;">Invoice No: <strong style="color: #FF5C6A;">INV-001245</strong></div>
+                                        <div style="font-size: 10px; color: #D4D4D8;">Invoice No: <strong style="color: #FFFFFF;"><?= htmlspecialchars($invTpl['invoice_prefix'] ?? 'INV') ?>-001245</strong></div>
                                         <div style="font-size: 10px; color: #A1A1AA;">Date: Nov 10, 2026</div>
                                     </div>
                                 </div>
 
-                                <div style="background: rgba(229, 9, 25, 0.14); border: 1px solid rgba(229, 9, 25, 0.36); border-radius: 4px; padding: 10px 12px; margin-bottom: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 10.5px;">
+                                <div style="background: rgba(229, 9, 25, 0.10); border: 1px solid rgba(229, 9, 25, 0.30); border-radius: 6px; padding: 10px 12px; margin-bottom: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 10.5px;">
                                     <div>
-                                        <span style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700; color: #FF5C6A; text-transform: uppercase;">Billed To</span>
-                                        <div style="font-weight: 700; color: #FFFFFF;"><?= htmlspecialchars($customerName) ?></div>
+                                        <span style="font-size: 10px; font-weight: 700; color: #FF5C6A; text-transform: uppercase;">Billed To</span>
+                                        <div style="font-weight: 700; color: #FFFFFF; margin-top: 2px;"><?= htmlspecialchars($customerName) ?></div>
                                         <div style="color: #D4D4D8;"><?= htmlspecialchars($customerPhone) ?></div>
                                     </div>
                                     <div>
-                                        <span style="font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700; color: #FF5C6A; text-transform: uppercase;">Ship Destination</span>
-                                        <div style="color: #D4D4D8;"><?= htmlspecialchars($shippingAddr) ?></div>
+                                        <span style="font-size: 10px; font-weight: 700; color: #FF5C6A; text-transform: uppercase;">Ship Destination</span>
+                                        <div style="color: #D4D4D8; margin-top: 2px;"><?= htmlspecialchars($shippingAddr) ?></div>
                                     </div>
                                 </div>
 
                                 <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10.5px;">
                                     <thead>
-                                        <tr style="border-top: 1.5px solid #E50919; border-bottom: 1.5px solid #E50919; color: #FF5C6A; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-size: 12px;">
+                                        <tr style="border-top: 1.5px solid <?= htmlspecialchars($invPrimary) ?>; border-bottom: 1.5px solid <?= htmlspecialchars($invPrimary) ?>; color: #FF5C6A; font-size: 10.5px;">
                                             <th style="padding: 5px 6px; text-align: left;">#</th>
                                             <th style="padding: 5px 6px; text-align: left;">Item Description</th>
                                             <th style="padding: 5px 6px; text-align: center;">Qty</th>
@@ -1158,50 +1282,50 @@ $receiptPresets = [
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
-                                            <td style="padding: 6px;">1</td>
-                                            <td style="padding: 6px;"><strong>English Willow Cricket Bat</strong></td>
-                                            <td style="padding: 6px; text-align: center;">2</td>
-                                            <td style="padding: 6px; text-align: right;">₹749.00</td>
-                                            <td style="padding: 6px; text-align: right; font-weight: 700; color: #FF5C6A;">₹1,498.00</td>
+                                        <?php foreach ($previewItems as $pi => $pItem): ?>
+                                        <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.10);">
+                                            <td style="padding: 6px;"><?= $pi + 1 ?></td>
+                                            <td style="padding: 6px;"><strong style="color: #FFFFFF;"><?= htmlspecialchars($pItem['title']) ?></strong></td>
+                                            <td style="padding: 6px; text-align: center;"><?= $pItem['qty'] ?></td>
+                                            <td style="padding: 6px; text-align: right;">₹<?= number_format($pItem['rate'], 2) ?></td>
+                                            <td style="padding: 6px; text-align: right; font-weight: 700; color: #FF5C6A;">₹<?= number_format($pItem['total'], 2) ?></td>
                                         </tr>
-                                        <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
-                                            <td style="padding: 6px;">2</td>
-                                            <td style="padding: 6px;"><strong>Match Football (Size 5)</strong></td>
-                                            <td style="padding: 6px; text-align: center;">1</td>
-                                            <td style="padding: 6px; text-align: right;">₹299.00</td>
-                                            <td style="padding: 6px; text-align: right; font-weight: 700; color: #FF5C6A;">₹299.00</td>
-                                        </tr>
+                                        <?php endforeach; ?>
                                     </tbody>
                                 </table>
 
                                 <div style="display: flex; justify-content: flex-end; margin-bottom: 12px; font-size: 10.5px;">
-                                    <div style="width: 170px;">
-                                        <div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>Subtotal</span><span>₹1,797.00</span></div>
-                                        <?php if ($hasGst): ?><div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>GST (5%)</span><span>₹89.85</span></div><?php endif; ?>
-                                        <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; color: #FF5C6A; border-top: 1.5px solid #E50919; border-bottom: 1.5px solid #E50919; padding: 4px 0; margin-top: 4px;">
-                                            <span>Total Payable</span><span><?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?></span>
+                                    <div style="width: 175px;">
+                                        <div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>Subtotal</span><span>₹<?= number_format($previewSubtotal, 2) ?></span></div>
+                                        <?php if ($hasGst): ?><div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>GST (5%)</span><span>₹<?= number_format($previewGstAmt, 2) ?></span></div><?php endif; ?>
+                                        <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; color: #FF5C6A; border-top: 1.5px solid <?= htmlspecialchars($invPrimary) ?>; border-bottom: 1.5px solid <?= htmlspecialchars($invPrimary) ?>; padding: 4px 0; margin-top: 4px;">
+                                            <span>Total Payable</span><span>₹<?= number_format($previewGrandTotal, 2) ?></span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(229, 9, 25, 0.36); padding-top: 8px;">
-                                    <div style="font-size: 9.5px; color: #FF5C6A; font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif; font-style: italic;">
-                                        Thank you for choosing ProBird Sports &mdash; Play Strong. Fly High.
+                                <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(229, 9, 25, 0.30); padding-top: 8px;">
+                                    <div style="font-size: 9.5px; color: #D4D4D8;">
+                                        <?= htmlspecialchars($invFooterNote) ?><?= $invShowPayment ? ' &bull; Order Ref: ' . htmlspecialchars($orderIdForPreview) : '' ?>
                                     </div>
+                                    <?php if ($invShowSignatory): ?>
                                     <div style="text-align: right; width: 140px;">
                                         <?php if (!empty($signatureUrl)): ?>
                                             <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 38px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                                         <?php endif; ?>
-                                        <div style="height: 24px; border-bottom: 1px dashed #E50919; margin-bottom: 3px;"></div>
+                                        <div style="height: 24px; border-bottom: 1px dashed <?= htmlspecialchars($invPrimary) ?>; margin-bottom: 3px;"></div>
                                         <strong style="color: #FFFFFF; font-size: 10px;"><?= htmlspecialchars($invTpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
                                     </div>
+                                    <?php endif; ?>
                                 </div>
 
-                            <?php elseif ($activeTheme === 'modern_minimal'): ?>
+                            <?php elseif ($previewTheme === 'modern_minimal'): ?>
                                 <!-- ================= MODERN MINIMALIST LIVE PREVIEW ================= -->
                                 <div style="display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1.5px solid #FFFFFF; padding-bottom: 12px; margin-bottom: 14px;">
                                     <div>
+                                        <?php if ($invShowLogo): ?>
+                                            <img src="../<?= htmlspecialchars($invTpl['logo_url']) ?>" alt="Logo" onerror="this.style.display='none';" style="max-height: 30px; object-fit: contain; margin-bottom: 4px; display: block;">
+                                        <?php endif; ?>
                                         <div style="font-size: 18px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.5px;">
                                             <?= htmlspecialchars(!empty($invTpl['brand_name']) ? $invTpl['brand_name'] : 'PROBIRD SPORTS') ?>
                                         </div>
@@ -1211,8 +1335,8 @@ $receiptPresets = [
                                         <?php endif; ?>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div style="font-size: 15px; font-weight: 800; color: #FFFFFF;"><?= $hasGst ? 'TAX INVOICE' : 'INVOICE' ?></div>
-                                        <div style="font-size: 10px; color: #A1A1AA;"># <strong>INV-001245</strong></div>
+                                        <div style="font-size: 15px; font-weight: 800; color: #FFFFFF;"><?= htmlspecialchars($invHeaderTitle) ?></div>
+                                        <div style="font-size: 10px; color: #A1A1AA;"># <strong><?= htmlspecialchars($invTpl['invoice_prefix'] ?? 'INV') ?>-001245</strong></div>
                                         <div style="font-size: 9.5px; color: #A1A1AA;">Nov 10, 2026</div>
                                     </div>
                                 </div>
@@ -1240,63 +1364,65 @@ $receiptPresets = [
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        <tr style="border-bottom: 1px solid #141418;">
-                                            <td style="padding: 6px 0; color: #A1A1AA;">1</td>
-                                            <td style="padding: 6px 0;"><strong style="color: #FFFFFF;">English Willow Cricket Bat</strong></td>
-                                            <td style="padding: 6px 0; text-align: center;">2</td>
-                                            <td style="padding: 6px 0; text-align: right;">₹749.00</td>
-                                            <td style="padding: 6px 0; text-align: right; font-weight: 600; color: #FFFFFF;">₹1,498.00</td>
+                                        <?php foreach ($previewItems as $pi => $pItem): ?>
+                                        <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.08);">
+                                            <td style="padding: 6px 0; color: #A1A1AA;"><?= $pi + 1 ?></td>
+                                            <td style="padding: 6px 0;"><strong style="color: #FFFFFF;"><?= htmlspecialchars($pItem['title']) ?></strong></td>
+                                            <td style="padding: 6px 0; text-align: center;"><?= $pItem['qty'] ?></td>
+                                            <td style="padding: 6px 0; text-align: right;">₹<?= number_format($pItem['rate'], 2) ?></td>
+                                            <td style="padding: 6px 0; text-align: right; font-weight: 600; color: #FFFFFF;">₹<?= number_format($pItem['total'], 2) ?></td>
                                         </tr>
-                                        <tr style="border-bottom: 1px solid #141418;">
-                                            <td style="padding: 6px 0; color: #A1A1AA;">2</td>
-                                            <td style="padding: 6px 0;"><strong style="color: #FFFFFF;">Match Football (Size 5)</strong></td>
-                                            <td style="padding: 6px 0; text-align: center;">1</td>
-                                            <td style="padding: 6px 0; text-align: right;">₹299.00</td>
-                                            <td style="padding: 6px 0; text-align: right; font-weight: 600; color: #FFFFFF;">₹299.00</td>
-                                        </tr>
+                                        <?php endforeach; ?>
                                     </tbody>
                                 </table>
 
                                 <div style="display: flex; justify-content: flex-end; margin-bottom: 12px; font-size: 10.5px;">
-                                    <div style="width: 170px;">
-                                        <div style="display: flex; justify-content: space-between; color: #A1A1AA;"><span>Subtotal</span><span>₹1,797.00</span></div>
-                                        <?php if ($hasGst): ?><div style="display: flex; justify-content: space-between; color: #A1A1AA;"><span>GST (5%)</span><span>₹89.85</span></div><?php endif; ?>
+                                    <div style="width: 175px;">
+                                        <div style="display: flex; justify-content: space-between; color: #A1A1AA;"><span>Subtotal</span><span>₹<?= number_format($previewSubtotal, 2) ?></span></div>
+                                        <?php if ($hasGst): ?><div style="display: flex; justify-content: space-between; color: #A1A1AA;"><span>GST (5%)</span><span>₹<?= number_format($previewGstAmt, 2) ?></span></div><?php endif; ?>
                                         <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 12px; color: #FFFFFF; border-top: 1.5px solid #FFFFFF; padding: 4px 0; margin-top: 4px;">
-                                            <span>Total Due</span><span><?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?></span>
+                                            <span>Total Due</span><span>₹<?= number_format($previewGrandTotal, 2) ?></span>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid #141418; padding-top: 8px;">
-                                    <div style="font-size: 9px; color: #A1A1AA;">Payment: Prepaid UPI &bull; Order Ref: ord_1049</div>
+                                <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 8px;">
+                                    <div style="font-size: 9px; color: #A1A1AA;">
+                                        <?= $invShowPayment ? ('Payment: Online / Prepaid &bull; Order Ref: ' . htmlspecialchars($orderIdForPreview)) : htmlspecialchars($invFooterNote) ?>
+                                    </div>
+                                    <?php if ($invShowSignatory): ?>
                                     <div style="text-align: right; width: 130px;">
                                         <?php if (!empty($signatureUrl)): ?>
                                             <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 36px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                                         <?php endif; ?>
-                                        <div style="height: 22px; border-bottom: 1px solid rgba(255, 255, 255, 0.11); margin-bottom: 3px;"></div>
+                                        <div style="height: 22px; border-bottom: 1px solid rgba(255, 255, 255, 0.22); margin-bottom: 3px;"></div>
                                         <strong style="color: #FFFFFF; font-size: 9.5px;"><?= htmlspecialchars($invTpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
                                     </div>
+                                    <?php endif; ?>
                                 </div>
 
                             <?php else: ?>
                                 <!-- ================= CLASSIC EXECUTIVE LIVE PREVIEW ================= -->
-                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; border-bottom: 2px solid #E50919; padding-bottom: 12px;">
+                                <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 16px; border-bottom: 2px solid <?= htmlspecialchars($invPrimary) ?>; padding-bottom: 12px;">
                                     <div>
+                                        <?php if ($invShowLogo): ?>
+                                            <img src="../<?= htmlspecialchars($invTpl['logo_url']) ?>" alt="Logo" onerror="this.style.display='none';" style="max-height: 32px; object-fit: contain; margin-bottom: 4px; display: block;">
+                                        <?php endif; ?>
                                         <div style="display: flex; align-items: center; gap: 6px;">
-                                            <strong style="font-size: 18px; font-weight: 800; color: #FF5C6A; letter-spacing: -0.02em;">
+                                            <strong style="font-size: 18px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.02em;">
                                                 <?= htmlspecialchars(!empty($invTpl['brand_name']) ? $invTpl['brand_name'] : 'ProBird Sports®') ?>
                                             </strong>
                                         </div>
-                                        <div style="font-size: 9.5px; color: #A1A1AA; margin-top: 2px;">Pro-Grade Sports Equipment</div>
+                                        <div style="font-size: 9.5px; color: #A1A1AA; margin-top: 2px;">Pro-Grade Sports Equipment &bull; <?= htmlspecialchars($invTpl['company_address']) ?></div>
                                         <?php if ($hasGst && !empty($invTpl['tax_id'])): ?>
                                             <div style="font-size: 9.5px; font-weight: 600; color: #FF5C6A; margin-top: 2px;"><?= htmlspecialchars($invTpl['tax_id']) ?></div>
                                         <?php endif; ?>
                                     </div>
                                     <div style="text-align: right;">
-                                        <div style="font-size: 14px; font-weight: 800; color: #FF5C6A; letter-spacing: 0.5px;">
-                                            <?= $hasGst ? 'TAX INVOICE' : 'INVOICE' ?>
+                                        <div style="font-size: 14px; font-weight: 800; color: <?= htmlspecialchars($invPrimary) ?>; letter-spacing: 0.5px;">
+                                            <?= htmlspecialchars($invHeaderTitle) ?>
                                         </div>
-                                        <div style="font-size: 10px; color: #A1A1AA; margin-top: 2px;">Invoice No: <strong>INV-001245</strong></div>
+                                        <div style="font-size: 10px; color: #A1A1AA; margin-top: 2px;">Invoice No: <strong><?= htmlspecialchars($invTpl['invoice_prefix'] ?? 'INV') ?>-001245</strong></div>
                                         <div style="font-size: 10px; color: #A1A1AA;">Date: <strong>Nov 10, 2026</strong></div>
                                     </div>
                                 </div>
@@ -1304,18 +1430,18 @@ $receiptPresets = [
                                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; font-size: 10.5px; background: #141418; padding: 10px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1);">
                                     <div>
                                         <div style="font-size: 9px; font-weight: 700; color: #FF5C6A; text-transform: uppercase;">Bill To</div>
-                                        <div style="font-weight: 700; color: #FFFFFF;"><?= htmlspecialchars($customerName) ?></div>
+                                        <div style="font-weight: 700; color: #FFFFFF; margin-top: 2px;"><?= htmlspecialchars($customerName) ?></div>
                                         <div style="color: #D4D4D8;"><?= htmlspecialchars($customerPhone) ?></div>
                                     </div>
                                     <div>
                                         <div style="font-size: 9px; font-weight: 700; color: #FF5C6A; text-transform: uppercase;">Ship To</div>
-                                        <div style="color: #D4D4D8;"><?= htmlspecialchars($shippingAddr) ?></div>
+                                        <div style="color: #D4D4D8; margin-top: 2px;"><?= htmlspecialchars($shippingAddr) ?></div>
                                     </div>
                                 </div>
 
                                 <table style="width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10.5px;">
                                     <thead>
-                                        <tr style="background: #E50919; color: #FFFFFF; font-size: 9.5px;">
+                                        <tr style="background: <?= htmlspecialchars($invPrimary) ?>; color: #FFFFFF; font-size: 9.5px;">
                                             <th style="padding: 5px 6px; text-align: left; width: 18px;">#</th>
                                             <th style="padding: 5px 6px; text-align: left;">Product</th>
                                             <th style="padding: 5px 6px; text-align: center; width: 30px;">Qty</th>
@@ -1324,42 +1450,41 @@ $receiptPresets = [
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        <?php foreach ($previewItems as $pi => $pItem): ?>
                                         <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
-                                            <td style="padding: 6px;">1</td>
-                                            <td style="padding: 6px; font-weight: 600; color: #FFFFFF;">English Willow Cricket Bat</td>
-                                            <td style="padding: 6px; text-align: center;">2</td>
-                                            <td style="padding: 6px; text-align: right;">₹749.00</td>
-                                            <td style="padding: 6px; text-align: right; font-weight: 600;">₹1,498.00</td>
+                                            <td style="padding: 6px;"><?= $pi + 1 ?></td>
+                                            <td style="padding: 6px; font-weight: 600; color: #FFFFFF;"><?= htmlspecialchars($pItem['title']) ?></td>
+                                            <td style="padding: 6px; text-align: center;"><?= $pItem['qty'] ?></td>
+                                            <td style="padding: 6px; text-align: right;">₹<?= number_format($pItem['rate'], 2) ?></td>
+                                            <td style="padding: 6px; text-align: right; font-weight: 600;">₹<?= number_format($pItem['total'], 2) ?></td>
                                         </tr>
-                                        <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
-                                            <td style="padding: 6px;">2</td>
-                                            <td style="padding: 6px; font-weight: 600; color: #FFFFFF;">Match Football (Size 5)</td>
-                                            <td style="padding: 6px; text-align: center;">1</td>
-                                            <td style="padding: 6px; text-align: right;">₹299.00</td>
-                                            <td style="padding: 6px; text-align: right; font-weight: 600;">₹299.00</td>
-                                        </tr>
+                                        <?php endforeach; ?>
                                     </tbody>
                                 </table>
 
                                 <div style="display: flex; justify-content: flex-end; margin-bottom: 12px; font-size: 10.5px;">
-                                    <div style="width: 170px;">
-                                        <div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>Subtotal</span><span>₹1,797.00</span></div>
-                                        <?php if ($hasGst): ?><div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>GST (5%)</span><span>₹89.85</span></div><?php endif; ?>
-                                        <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 12px; color: #FF5C6A; border-top: 1.5px solid #E50919; border-bottom: 1.5px solid #E50919; padding: 4px 0; margin-top: 4px;">
-                                            <span>Total Amount</span><span><?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?></span>
+                                    <div style="width: 175px;">
+                                        <div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>Subtotal</span><span>₹<?= number_format($previewSubtotal, 2) ?></span></div>
+                                        <?php if ($hasGst): ?><div style="display: flex; justify-content: space-between; color: #D4D4D8;"><span>GST (5%)</span><span>₹<?= number_format($previewGstAmt, 2) ?></span></div><?php endif; ?>
+                                        <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 12px; color: #FFFFFF; border-top: 1.5px solid <?= htmlspecialchars($invPrimary) ?>; border-bottom: 1.5px solid <?= htmlspecialchars($invPrimary) ?>; padding: 4px 0; margin-top: 4px;">
+                                            <span>Total Amount</span><span style="color: #FF5C6A;">₹<?= number_format($previewGrandTotal, 2) ?></span>
                                         </div>
                                     </div>
                                 </div>
 
                                 <div style="display: flex; justify-content: space-between; align-items: flex-end; border-top: 1px solid rgba(255, 255, 255, 0.11); padding-top: 8px;">
-                                    <div style="font-size: 9.5px; color: #A1A1AA;">Thank you for your purchase! &bull; support@probirdsports.com</div>
+                                    <div style="font-size: 9.5px; color: #A1A1AA;">
+                                        <?= htmlspecialchars($invFooterNote) ?> &bull; <?= htmlspecialchars($invTpl['contact_email'] ?: 'support@probirdsports.com') ?>
+                                    </div>
+                                    <?php if ($invShowSignatory): ?>
                                     <div style="text-align: right; width: 140px;">
                                         <?php if (!empty($signatureUrl)): ?>
                                             <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 38px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                                         <?php endif; ?>
-                                        <div style="height: 24px; border-bottom: 1px dashed #FFFFFF; margin-bottom: 3px;"></div>
+                                        <div style="height: 24px; border-bottom: 1px dashed rgba(255, 255, 255, 0.35); margin-bottom: 3px;"></div>
                                         <strong style="color: #FFFFFF; font-size: 10px;"><?= htmlspecialchars($invTpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
                                     </div>
+                                    <?php endif; ?>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -1384,7 +1509,7 @@ $receiptPresets = [
 
                             <div style="display: flex; align-items: center; gap: 10px;">
                                 <div style="position: relative;">
-                                    <input type="text" placeholder="Search receipts..." oninput="window.filterTemplateCards(this.value)" style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 7px 12px 7px 30px; font-size: 12.5px; width: 170px; outline: none;">
+                                    <input type="text" id="tplSearchInput" placeholder="Search receipts..." oninput="window.applyTemplateFilters()" style="background: #08080A; border: 1px solid rgba(255, 255, 255, 0.11); color: #FFFFFF; border-radius: 8px; padding: 7px 12px 7px 30px; font-size: 12.5px; width: 170px; outline: none;">
                                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%);">
                                         <circle cx="11" cy="11" r="8"></circle>
                                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -1397,9 +1522,10 @@ $receiptPresets = [
                         <div class="templates-card-grid">
                             <?php foreach ($receiptPresets as $key => $p): 
                                 $isDefault = ($activeReceiptTheme === $key);
+                                $isPreviewing = ($previewReceiptTheme === $key);
                                 $isInactive = in_array($key, $disabledReceiptThemes, true);
                             ?>
-                                <div class="template-preset-card <?= $isDefault ? 'selected' : '' ?>" data-preset-id="<?= $key ?>" onclick="window.selectPresetCard('receipt', '<?= $key ?>')">
+                                <div class="template-preset-card <?= $isDefault ? 'selected' : '' ?> <?= $isPreviewing ? 'previewing' : '' ?>" data-preset-id="<?= $key ?>" data-status="<?= $isInactive ? 'INACTIVE' : 'ACTIVE' ?>" onclick="window.previewReceiptPreset('<?= $key ?>')">
                                     <div class="preset-radio-indicator">
                                         <?php if ($isDefault): ?>
                                             <span style="font-size: 12px; font-weight: 900;">✓</span>
@@ -1407,16 +1533,17 @@ $receiptPresets = [
                                     </div>
 
                                     <!-- Mini Receipt Thumbnail -->
-                                    <div class="template-mini-thumb" style="width: 90px; text-align: center; border-style: dashed;">
-                                        <div style="font-weight: 800; font-size: 7px; color: #FF5C6A;">PROBIRD SPORTS</div>
-                                        <div style="font-size: 5px; color: #A1A1AA;">RECEIPT SLIP</div>
-                                        <div style="border-top: 0.5px dashed #A1A1AA; margin: 3px 0;"></div>
-                                        <div style="font-size: 5px; text-align: left;">
-                                            <div>Cricket Bat ... ₹1498</div>
-                                            <div>Match Football ... ₹299</div>
+                                    <div class="template-mini-thumb" style="width: <?= $key === 'thermal_58mm' ? '82px' : '96px' ?>; text-align: center; <?= ($key === 'thermal_58mm' || $key === 'thermal_80mm') ? 'border-style: dashed;' : ($key === 'thermal_standard' ? 'border-top: 2.5px solid #E50919;' : '') ?>">
+                                        <div style="font-weight: 800; font-size: <?= $key === 'thermal_58mm' ? '6px' : '7px' ?>; color: #FF5C6A;">PROBIRD SPORTS</div>
+                                        <div style="font-size: 5px; color: #A1A1AA;"><?= htmlspecialchars(strtoupper($p['paper'])) ?></div>
+                                        <div style="border-top: 0.5px dashed rgba(255,255,255,0.22); margin: 3px 0;"></div>
+                                        <div style="font-size: 5px; text-align: left; color: #D4D4D8;">
+                                            <?php foreach (array_slice($previewItems, 0, 2) as $thumbItem): ?>
+                                                <div style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><?= htmlspecialchars(substr($thumbItem['title'], 0, 11)) ?> ₹<?= number_format($thumbItem['total'], 0) ?></div>
+                                            <?php endforeach; ?>
                                         </div>
-                                        <div style="border-top: 0.5px dashed #A1A1AA; margin: 3px 0;"></div>
-                                        <div style="font-weight: 800; font-size: 6.5px; color: #FFFFFF;">TOTAL ₹1,886</div>
+                                        <div style="border-top: 0.5px dashed rgba(255,255,255,0.22); margin: 3px 0;"></div>
+                                        <div style="font-weight: 800; font-size: 6px; color: #FFFFFF;">TOTAL ₹<?= number_format($previewGrandTotal, 0) ?></div>
                                     </div>
 
                                     <div class="preset-details">
@@ -1442,123 +1569,172 @@ $receiptPresets = [
                                         <div>
                                             <div class="preset-date">Format: <?= htmlspecialchars($p['format']) ?></div>
                                             <div class="preset-actions-row" onclick="event.stopPropagation()">
-                                                <button type="button" class="btn-card-action" onclick="window.previewReceiptPreset('<?= $key ?>')">
-                                                    <span>Preview</span>
+                                                <button type="button" class="btn-card-action" onclick="window.previewReceiptPreset('<?= $key ?>')" style="<?= $isPreviewing && !$isDefault ? 'border-color: #E50919; color: #FF5C6A;' : '' ?>">
+                                                    <span><?= $isPreviewing ? 'Previewing' : 'Preview' ?></span>
                                                 </button>
-                                                <button type="button" class="btn-card-action" onclick="window.setAsDefault('receipt', '<?= $key ?>')" style="<?= $isDefault ? 'background: rgba(229, 9, 25, 0.14); color: #FF5C6A; font-weight: 700; border-color: rgba(229, 9, 25, 0.36);' : '' ?>">
+                                                <button type="button" class="btn-card-action" onclick="window.setAsDefault('receipt', '<?= $key ?>')" style="<?= $isDefault ? 'background: rgba(34, 197, 94, 0.14); color: #4ADE80; font-weight: 700; border-color: rgba(34, 197, 94, 0.35);' : '' ?>">
                                                     <span><?= $isDefault ? '★ Active Default' : 'Activate' ?></span>
                                                 </button>
+                                                <div style="position: relative; display: inline-block;">
+                                                    <button type="button" class="btn-card-action" onclick="window.toggleCardMenu(this, event)">
+                                                        <span>•••</span>
+                                                    </button>
+                                                    <div class="card-dropdown-menu" style="display: none; position: absolute; z-index: 25;">
+                                                        <a href="javascript:void(0)" class="card-dropdown-item" style="color: #4ADE80;" onclick="window.setAsDefault('receipt', '<?= $key ?>')">
+                                                            <span>&#9733;</span><span>Set as Default Active</span>
+                                                        </a>
+                                                        <a href="javascript:void(0)" class="card-dropdown-item" onclick="window.openTemplateEditor('receipt', '<?= $key ?>')">
+                                                            <span>&#9998;</span><span>Customize Design</span>
+                                                        </a>
+                                                        <a href="javascript:void(0)" class="card-dropdown-item" style="border-top: 1px solid rgba(255,255,255,0.08); margin-top: 2px; padding-top: 8px;" onclick="window.toggleStatusAction('receipt', '<?= $key ?>')">
+                                                            <span>&bull;</span><span><?= $isInactive ? 'Activate Receipt' : 'Set Inactive' ?></span>
+                                                        </a>
+                                                    </div>
+                                                </div>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             <?php endforeach; ?>
                         </div>
+
+                        <div id="tplEmptyState" class="tpl-empty-state">
+                            <div style="font-size: 14px; font-weight: 700; color: #FFFFFF; margin-bottom: 4px;">No receipts match your filter</div>
+                            <div style="font-size: 12.5px; color: #A1A1AA; margin-bottom: 12px;">Try another keyword or reset your status filter.</div>
+                            <button type="button" class="btn-card-action" onclick="window.resetTemplateFilters()" style="border-color: #E50919; color: #FF5C6A;">Reset Filters</button>
+                        </div>
                     </div>
 
                     <!-- Right: Thermal Receipt Preview -->
                     <div class="workspace-right-container">
-                        <div class="preview-header-bar">
-                            <h3 style="font-size: 16px; font-weight: 700; color: #FFFFFF; margin: 0;">
-                                Receipt Preview
+                        <div class="preview-header-bar" style="gap: 10px; flex-wrap: wrap;">
+                            <h3 style="font-size: 16px; font-weight: 700; color: #FFFFFF; margin: 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                                <span>Receipt Preview</span>
+                                <span style="font-size: 11.5px; font-weight: 500; color: #A1A1AA;">(<?= htmlspecialchars($receiptPresets[$previewReceiptTheme]['name'] ?? 'Standard Receipt') ?>)</span>
+                                <?php if ($previewReceiptTheme === $activeReceiptTheme): ?>
+                                    <span style="background: rgba(34, 197, 94, 0.14); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 700;">&#9733; Active Default</span>
+                                <?php else: ?>
+                                    <button type="button" onclick="window.setAsDefault('receipt', '<?= htmlspecialchars($previewReceiptTheme, ENT_QUOTES, 'UTF-8') ?>')" style="background: rgba(34, 197, 94, 0.14); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 6px; padding: 3px 9px; font-size: 11px; font-weight: 700; cursor: pointer;">Set as Default</button>
+                                <?php endif; ?>
                             </h3>
-                            <div style="display: flex; gap: 6px;">
-                                <button type="button" class="btn-card-action" onclick="window.setReceiptWidth('58mm')" style="font-size: 11px;">58mm</button>
-                                <button type="button" class="btn-card-action" onclick="window.setReceiptWidth('80mm')" style="font-size: 11px; font-weight: 700;">80mm</button>
+                            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                                <button type="button" id="recWidth58Btn" class="btn-card-action" onclick="window.setReceiptWidth('58mm')" style="font-size: 11px; <?= $receiptPreviewIs58 ? 'font-weight: 700; border-color: #E50919; color: #FF5C6A;' : '' ?>">58mm</button>
+                                <button type="button" id="recWidth80Btn" class="btn-card-action" onclick="window.setReceiptWidth('80mm')" style="font-size: 11px; <?= !$receiptPreviewIs58 ? 'font-weight: 700; border-color: #E50919; color: #FF5C6A;' : '' ?>">80mm</button>
+                                <button type="button" onclick="window.openTemplateEditor('receipt', '<?= htmlspecialchars($previewReceiptTheme, ENT_QUOTES, 'UTF-8') ?>')" style="background: #141418; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; cursor: pointer; color: #FFFFFF; padding: 4px 8px; font-size: 11px; font-weight: 600;">Customize</button>
+                                <button type="button" onclick="window.openFullscreenPreview('receipt', '<?= htmlspecialchars($previewReceiptTheme, ENT_QUOTES, 'UTF-8') ?>')" title="Open Full Print View" style="background: #141418; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 6px; cursor: pointer; color: #D4D4D8; padding: 4px 8px; font-size: 11px; font-weight: 600;">Print View</button>
                             </div>
                         </div>
 
-                        <div class="paper-document-card" id="mainReceiptPreviewCanvas" style="<?= ($activeReceiptTheme === 'thermal_standard') ? 'max-width: 440px;' : (($activeReceiptTheme === 'thermal_58mm') ? 'max-width: 240px;' : 'max-width: 320px;') ?> margin: 0 auto; <?= ($activeReceiptTheme === 'thermal_58mm' || $activeReceiptTheme === 'thermal_80mm') ? 'border-style: dashed; font-family: monospace;' : '' ?> text-align: center;">
+                        <div class="paper-document-card" id="mainReceiptPreviewCanvas" style="<?= ($previewReceiptTheme === 'thermal_standard') ? 'max-width: 440px;' : ($receiptPreviewIs58 ? 'max-width: 240px;' : 'max-width: 320px;') ?> margin: 0 auto; <?= ($previewReceiptTheme === 'thermal_58mm' || $previewReceiptTheme === 'thermal_80mm') ? 'border-style: dashed; font-family: monospace;' : '' ?> text-align: center;">
 
-                            <?php if ($activeReceiptTheme === 'thermal_58mm'): ?>
+                            <?php if ($previewReceiptTheme === 'thermal_58mm'): ?>
                                 <!-- 58mm Thermal Tape Preview -->
-                                <div style="font-weight: 800; font-size: 14px; font-family: monospace;">PROBIRD SPORTS</div>
-                                <div style="font-size: 9px; color: #D4D4D8;">Whitefield Store #4, BLR</div>
+                                <div style="font-weight: 800; font-size: 14px; font-family: monospace;"><?= htmlspecialchars(!empty($recTpl['brand_name']) ? strtoupper($recTpl['brand_name']) : 'PROBIRD SPORTS') ?></div>
+                                <div style="font-size: 9px; color: #D4D4D8;"><?= htmlspecialchars($recTpl['company_address']) ?></div>
                                 <?php if ($hasGst && !empty($recTpl['tax_id'])): ?>
                                     <div style="font-size: 8.5px;"><?= htmlspecialchars($recTpl['tax_id']) ?></div>
                                 <?php endif; ?>
-                                <div style="border-top: 1px dashed #000; margin: 6px 0;"></div>
+                                <div style="border-top: 1px dashed rgba(255, 255, 255, 0.2); margin: 6px 0;"></div>
                                 <div style="display: flex; justify-content: space-between; font-size: 9.5px; font-family: monospace;">
-                                    <span>REC-0084</span><span><?= date('d/m/y') ?></span>
+                                    <span><?= htmlspecialchars($recTpl['invoice_prefix'] ?? 'REC') ?>-0084</span><span><?= date('d/m/y') ?></span>
                                 </div>
                                 <div style="font-size: 9.5px; text-align: left; font-family: monospace;">Cust: <?= htmlspecialchars(substr($customerName, 0, 14)) ?></div>
-                                <div style="border-top: 1px dashed #000; margin: 6px 0;"></div>
+                                <div style="border-top: 1px dashed rgba(255, 255, 255, 0.2); margin: 6px 0;"></div>
                                 <div style="font-size: 9.5px; text-align: left; font-family: monospace;">
-                                    <div style="display: flex; justify-content: space-between;"><span>2x Cricket Bat</span><span>₹1,498</span></div>
-                                    <div style="display: flex; justify-content: space-between;"><span>1x Match Football</span><span>₹299</span></div>
+                                    <?php foreach ($previewItems as $pItem): ?>
+                                        <div style="display: flex; justify-content: space-between; gap: 6px;"><span><?= $pItem['qty'] ?>x <?= htmlspecialchars(substr($pItem['title'], 0, 16)) ?></span><span>₹<?= number_format($pItem['total'], 0) ?></span></div>
+                                    <?php endforeach; ?>
                                 </div>
-                                <div style="border-top: 1px dashed #000; margin: 6px 0;"></div>
+                                <div style="border-top: 1px dashed rgba(255, 255, 255, 0.2); margin: 6px 0;"></div>
                                 <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 11.5px; font-family: monospace;">
-                                    <span>TOTAL:</span><span><?= $hasGst ? '₹1,886' : '₹1,797' ?></span>
+                                    <span>TOTAL:</span><span>₹<?= number_format($previewGrandTotal, 2) ?></span>
                                 </div>
                                 <div style="font-size: 8.5px; color: #D4D4D8; margin-top: 4px;">PAID: UPI / STORE POS</div>
-                                <div style="border-top: 1px dashed #000; margin: 6px 0;"></div>
-                                <div style="font-size: 8.5px; color: #A1A1AA;">Thank you! ProBird Sports</div>
+                                <div style="border-top: 1px dashed rgba(255, 255, 255, 0.2); margin: 6px 0;"></div>
+                                <div style="font-size: 8.5px; color: #A1A1AA;"><?= htmlspecialchars($recFooterNote) ?></div>
 
-                            <?php elseif ($activeReceiptTheme === 'thermal_compact'): ?>
+                            <?php elseif ($previewReceiptTheme === 'thermal_compact'): ?>
                                 <!-- Compact Counter Slip Preview -->
-                                <div style="font-weight: 800; font-size: 15px; color: #FF5C6A;">PROBIRD SPORTS</div>
+                                <div style="font-weight: 800; font-size: 15px; color: <?= htmlspecialchars($recPrimary) ?>;"><?= htmlspecialchars(!empty($recTpl['brand_name']) ? strtoupper($recTpl['brand_name']) : 'PROBIRD SPORTS') ?></div>
                                 <div style="font-size: 10px; color: #A1A1AA;"><?= htmlspecialchars($recTpl['company_address']) ?></div>
                                 <?php if ($hasGst && !empty($recTpl['tax_id'])): ?>
                                     <div style="font-size: 9.5px; font-weight: 700; color: #FF5C6A; margin-top: 1px;"><?= htmlspecialchars($recTpl['tax_id']) ?></div>
                                 <?php endif; ?>
-                                <div style="border-top: 1px solid #111; margin: 8px 0;"></div>
+                                <div style="border-top: 1px solid rgba(255, 255, 255, 0.16); margin: 8px 0;"></div>
                                 <div style="display: flex; justify-content: space-between; font-size: 10.5px; text-align: left;">
-                                    <span>Slip: <strong>REC-2026-0084</strong></span>
+                                    <span>Slip: <strong><?= htmlspecialchars($recTpl['invoice_prefix'] ?? 'REC') ?>-2026-0084</strong></span>
                                     <span><?= date('d/m/Y') ?></span>
                                 </div>
                                 <div style="font-size: 10.5px; text-align: left; margin: 2px 0 6px 0;">Cust: <strong><?= htmlspecialchars($customerName) ?></strong></div>
                                 <table style="width: 100%; border-collapse: collapse; font-size: 10.5px; margin-bottom: 6px;">
-                                    <tr style="border-bottom: 1px solid #111; font-weight: 700;">
+                                    <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.16); font-weight: 700;">
                                         <th style="text-align: left; padding: 2px 0;">Item</th>
                                         <th style="text-align: center; width: 30px;">Qty</th>
                                         <th style="text-align: right; width: 55px;">Amt</th>
                                     </tr>
-                                    <tr><td style="text-align: left; padding: 3px 0;">English Willow Cricket Bat</td><td style="text-align: center;">2</td><td style="text-align: right;">1,498.00</td></tr>
-                                    <tr><td style="text-align: left; padding: 3px 0;">Match Football (Size 5)</td><td style="text-align: center;">1</td><td style="text-align: right;">299.00</td></tr>
+                                    <?php foreach ($previewItems as $pItem): ?>
+                                    <tr>
+                                        <td style="text-align: left; padding: 3px 0;"><?= htmlspecialchars($pItem['title']) ?></td>
+                                        <td style="text-align: center;"><?= $pItem['qty'] ?></td>
+                                        <td style="text-align: right;">₹<?= number_format($pItem['total'], 2) ?></td>
+                                    </tr>
+                                    <?php endforeach; ?>
                                 </table>
-                                <div style="border-top: 1px solid #111; padding-top: 4px; display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; color: #FF5C6A;">
-                                    <span>Total:</span><span><?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?></span>
+                                <div style="border-top: 1px solid rgba(255, 255, 255, 0.16); padding-top: 4px; display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; color: #FF5C6A;">
+                                    <span>Total:</span><span>₹<?= number_format($previewGrandTotal, 2) ?></span>
                                 </div>
-                                <div style="font-size: 9px; color: #A1A1AA; margin-top: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.11); padding-top: 4px;">Thank you! Valid for counter pickup.</div>
+                                <div style="font-size: 9px; color: #A1A1AA; margin-top: 8px; border-top: 1px dashed rgba(255, 255, 255, 0.11); padding-top: 4px;"><?= htmlspecialchars($recFooterNote) ?> &bull; Valid for counter pickup.</div>
 
-                            <?php elseif ($activeReceiptTheme === 'thermal_standard'): ?>
+                            <?php elseif ($previewReceiptTheme === 'thermal_standard'): ?>
                                 <!-- Standard Fulfillment Slip Preview -->
-                                <div style="font-weight: 800; font-size: 16px; color: #FF5C6A; letter-spacing: -0.5px;">PROBIRD SPORTS</div>
+                                <div style="font-weight: 800; font-size: 16px; color: <?= htmlspecialchars($recPrimary) ?>; letter-spacing: -0.5px;"><?= htmlspecialchars(!empty($recTpl['brand_name']) ? strtoupper($recTpl['brand_name']) : 'PROBIRD SPORTS') ?></div>
                                 <div style="font-size: 10.5px; color: #D4D4D8;"><?= htmlspecialchars($recTpl['company_address']) ?></div>
                                 <?php if ($hasGst && !empty($recTpl['tax_id'])): ?>
                                     <div style="font-size: 10px; font-weight: 700; color: #FF5C6A; margin-top: 2px;"><?= htmlspecialchars($recTpl['tax_id']) ?></div>
                                 <?php endif; ?>
                                 <div style="background: #141418; border: 1px solid rgba(255, 255, 255, 0.1); padding: 8px; border-radius: 4px; margin: 10px 0; font-size: 10.5px; text-align: left; display: flex; justify-content: space-between;">
-                                    <div><div>Slip: <strong>REC-2026-0084</strong></div><div>Date: <?= date('d M Y') ?></div></div>
-                                    <div style="text-align: right;"><div>Cust: <strong><?= htmlspecialchars($customerName) ?></strong></div><div>Ref: ord_1049</div></div>
+                                    <div><div>Slip: <strong><?= htmlspecialchars($recTpl['invoice_prefix'] ?? 'REC') ?>-2026-0084</strong></div><div>Date: <?= date('d M Y') ?></div></div>
+                                    <div style="text-align: right;"><div>Cust: <strong><?= htmlspecialchars($customerName) ?></strong></div><div>Ref: <?= htmlspecialchars($orderIdForPreview) ?></div></div>
                                 </div>
                                 <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 8px;">
-                                    <tr style="background: #E50919; color: #FFF; font-size: 10px;">
+                                    <tr style="background: <?= htmlspecialchars($recPrimary) ?>; color: #FFF; font-size: 10px;">
                                         <th style="text-align: left; padding: 4px 6px;">Product</th>
                                         <th style="text-align: center; width: 30px;">Qty</th>
                                         <th style="text-align: right; width: 60px;">Amount</th>
                                     </tr>
-                                    <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);"><td style="text-align: left; padding: 5px 6px;">English Willow Cricket Bat</td><td style="text-align: center;">2</td><td style="text-align: right; font-weight: 700; color: #FF5C6A;">₹1,498.00</td></tr>
-                                    <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);"><td style="text-align: left; padding: 5px 6px;">Moringa Powder 200g</td><td style="text-align: center;">1</td><td style="text-align: right; font-weight: 700; color: #FF5C6A;">₹299.00</td></tr>
+                                    <?php foreach ($previewItems as $pItem): ?>
+                                    <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.11);">
+                                        <td style="text-align: left; padding: 5px 6px;"><?= htmlspecialchars($pItem['title']) ?></td>
+                                        <td style="text-align: center;"><?= $pItem['qty'] ?></td>
+                                        <td style="text-align: right; font-weight: 700; color: #FF5C6A;">₹<?= number_format($pItem['total'], 2) ?></td>
+                                    </tr>
+                                    <?php endforeach; ?>
                                 </table>
-                                <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 13px; color: #FF5C6A; border-top: 1.5px solid #E50919; padding-top: 6px; margin-top: 6px;">
-                                    <span>Total Paid:</span><span><?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?></span>
+                                <?php if ($hasGst): ?>
+                                    <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: #A1A1AA; margin-bottom: 3px;">
+                                        <span>Subtotal (excl. GST):</span><span>₹<?= number_format($previewSubtotal, 2) ?></span>
+                                    </div>
+                                    <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: #A1A1AA; margin-bottom: 4px;">
+                                        <span>GST (5%):</span><span>₹<?= number_format($previewGstAmt, 2) ?></span>
+                                    </div>
+                                <?php endif; ?>
+                                <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 13px; color: #FF5C6A; border-top: 1.5px solid <?= htmlspecialchars($recPrimary) ?>; padding-top: 6px; margin-top: 6px;">
+                                    <span>Total Paid:</span><span>₹<?= number_format($previewGrandTotal, 2) ?></span>
                                 </div>
-                                <div style="text-align: center; font-size: 9.5px; color: #A1A1AA; margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.11); padding-top: 6px;">Thank you for shopping with ProBird Sports!</div>
+                                <div style="text-align: center; font-size: 9.5px; color: #A1A1AA; margin-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.11); padding-top: 6px;"><?= htmlspecialchars($recFooterNote) ?></div>
 
                             <?php else: ?>
                                 <!-- 80mm Standard POS Thermal Roll Preview -->
-                                <div style="font-weight: 800; font-size: 16px; color: #FF5C6A; letter-spacing: 0.5px;">* PROBIRD SPORTS *</div>
-                                <div style="font-size: 10px; color: #D4D4D8;">ProBird Sports Botanicals Pvt. Ltd.</div>
-                                <div style="font-size: 9.5px; color: #A1A1AA;">Whitefield Store #4, Bengaluru</div>
+                                <div style="font-weight: 800; font-size: 16px; color: <?= htmlspecialchars($recPrimary) ?>; letter-spacing: 0.5px;">* <?= htmlspecialchars(!empty($recTpl['brand_name']) ? strtoupper($recTpl['brand_name']) : 'PROBIRD SPORTS') ?> *</div>
+                                <div style="font-size: 10px; color: #D4D4D8;"><?= htmlspecialchars($recTpl['company_name']) ?></div>
+                                <div style="font-size: 9.5px; color: #A1A1AA;"><?= htmlspecialchars($recTpl['company_address']) ?></div>
                                 <?php if ($hasGst && !empty($recTpl['tax_id'])): ?>
                                     <div style="font-size: 9.5px; font-weight: 600; color: #D4D4D8; margin-top: 2px;"><?= htmlspecialchars($recTpl['tax_id']) ?></div>
                                 <?php endif; ?>
 
                                 <div style="border-top: 1px dashed #A1A1AA; border-bottom: 1px dashed #A1A1AA; padding: 6px 0; margin: 10px 0; font-size: 10.5px; text-align: left;">
                                     <div style="display: flex; justify-content: space-between;">
-                                        <span>Slip: <strong>REC-2026-0084</strong></span>
+                                        <span>Slip: <strong><?= htmlspecialchars($recTpl['invoice_prefix'] ?? 'REC') ?>-2026-0084</strong></span>
                                         <span><?= date('d/m/Y H:i') ?></span>
                                     </div>
                                     <div>Cust: <?= htmlspecialchars($customerName) ?></div>
@@ -1566,36 +1742,33 @@ $receiptPresets = [
 
                                 <table style="width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 8px;">
                                     <thead>
-                                        <tr style="border-bottom: 1px solid #000; font-weight: 700;">
+                                        <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.2); font-weight: 700;">
                                             <th style="text-align: left; padding: 3px 0;">ITEM</th>
                                             <th style="text-align: center; padding: 3px 0;">QTY</th>
                                             <th style="text-align: right; padding: 3px 0;">AMT</th>
                                         </tr>
                                     </thead>
                                     <tbody>
+                                        <?php foreach ($previewItems as $pItem): ?>
                                         <tr>
-                                            <td style="text-align: left; padding: 4px 0;">English Willow Cricket Bat</td>
-                                            <td style="text-align: center;">2</td>
-                                            <td style="text-align: right;">1,498.00</td>
+                                            <td style="text-align: left; padding: 4px 0;"><?= htmlspecialchars($pItem['title']) ?></td>
+                                            <td style="text-align: center;"><?= $pItem['qty'] ?></td>
+                                            <td style="text-align: right;">₹<?= number_format($pItem['total'], 2) ?></td>
                                         </tr>
-                                        <tr>
-                                            <td style="text-align: left; padding: 4px 0;">Moringa Powder 200g</td>
-                                            <td style="text-align: center;">1</td>
-                                            <td style="text-align: right;">299.00</td>
-                                        </tr>
+                                        <?php endforeach; ?>
                                     </tbody>
                                 </table>
 
                                 <div style="border-top: 1px dashed #A1A1AA; padding-top: 6px; margin-bottom: 10px; font-size: 11px;">
                                     <div style="display: flex; justify-content: space-between; font-weight: 800; font-size: 13.5px; color: #FF5C6A;">
                                         <span>TOTAL:</span>
-                                        <span><?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?></span>
+                                        <span>₹<?= number_format($previewGrandTotal, 2) ?></span>
                                     </div>
                                     <div style="font-size: 10px; color: #D4D4D8; text-align: right;">PAID VIA: UPI / STORE POS</div>
                                 </div>
 
                                 <div style="text-align: center; font-size: 10px; color: #A1A1AA; border-top: 1px dashed #A1A1AA; padding-top: 8px;">
-                                    Thank you for visiting ProBird Sports!<br>
+                                    <?= htmlspecialchars($recFooterNote) ?><br>
                                     Keep this slip for order pickup or return.
                                 </div>
                             <?php endif; ?>
@@ -1718,15 +1891,16 @@ $receiptPresets = [
                             </p>
                             
                             <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
-                                <div style="background: #0A0A0D; border: 1px dashed rgba(255, 255, 255, 0.11); border-radius: 8px; padding: 8px 16px; height: 60px; min-width: 140px; display: flex; align-items: center; justify-content: center;">
+                                <div style="background: #0A0A0D; border: 1px dashed rgba(255, 255, 255, 0.16); border-radius: 8px; padding: 8px 16px; height: 60px; min-width: 140px; display: flex; align-items: center; justify-content: center;">
                                     <?php if (!empty($signatureUrl)): ?>
-                                        <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" id="companySigPreview" style="max-height: 48px; max-width: 130px; object-fit: contain;">
+                                        <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" id="companySigPreview" onerror="this.style.display='none';" style="max-height: 48px; max-width: 130px; object-fit: contain;">
                                     <?php else: ?>
+                                        <img src="" alt="Signature Preview" id="companySigPreview" style="display: none; max-height: 48px; max-width: 130px; object-fit: contain;">
                                         <span id="noSigText" style="font-size: 11px; color: #A1A1AA; font-style: italic;">No Signature Uploaded</span>
                                     <?php endif; ?>
                                 </div>
                                 <div style="flex: 1;">
-                                    <input type="file" name="signatory_file" accept="image/*" class="form-control" style="font-size: 12px; padding: 6px 10px;">
+                                    <input type="file" name="signatory_file" accept="image/*" class="form-control" style="font-size: 12px; padding: 6px 10px;" onchange="window.previewCompanySignature(this)">
                                     <?php if (!empty($signatureUrl)): ?>
                                         <div style="margin-top: 6px;">
                                             <label style="font-size: 11.5px; color: #F87171; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
@@ -1941,43 +2115,43 @@ $receiptPresets = [
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px;">
                             <div>
                                 <label style="font-size: 12px; font-weight: 600; color: #D4D4D8; display: block; margin-bottom: 4px;">Primary Brand Color</label>
-                                <input type="color" name="primary_color" id="editorPrimaryColor" value="<?= htmlspecialchars($tpl['primary_color'] ?? '#E50919') ?>" class="form-control" style="height: 38px; padding: 3px;" onchange="window.syncEditorPreview()">
+                                <input type="color" name="primary_color" id="editorPrimaryColor" value="<?= htmlspecialchars($tpl['primary_color'] ?? '#E50919') ?>" class="form-control" style="height: 38px; padding: 3px;" oninput="window.syncEditorPreview()" onchange="window.syncEditorPreview()">
                             </div>
                             <div>
                                 <label style="font-size: 12px; font-weight: 600; color: #D4D4D8; display: block; margin-bottom: 4px;">Accent Color</label>
-                                <input type="color" name="accent_color" id="editorAccentColor" value="<?= htmlspecialchars($tpl['accent_color'] ?? '#2B6E4E') ?>" class="form-control" style="height: 38px; padding: 3px;">
+                                <input type="color" name="accent_color" id="editorAccentColor" value="<?= htmlspecialchars($tpl['accent_color'] ?? '#FF5C6A') ?>" class="form-control" style="height: 38px; padding: 3px;" oninput="window.syncEditorPreview()" onchange="window.syncEditorPreview()">
                             </div>
                         </div>
 
                         <div style="margin-bottom: 14px;">
                             <label style="font-size: 12px; font-weight: 600; color: #D4D4D8; display: block; margin-bottom: 4px;">Header Title Text</label>
-                            <input type="text" name="custom_header_title" id="editorHeaderTitle" value="<?= htmlspecialchars($tpl['custom_header_title'] ?? ($hasGst ? 'TAX INVOICE' : 'INVOICE')) ?>" class="form-control" oninput="window.syncEditorPreview()">
+                            <input type="text" name="custom_header_title" id="editorHeaderTitle" value="<?= htmlspecialchars($tpl['custom_header_title'] ?: ($hasGst ? 'TAX INVOICE' : 'INVOICE')) ?>" class="form-control" oninput="window.syncEditorPreview()">
                         </div>
 
                         <h4 class="form-section-title">👁 Field Visibility</h4>
                         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; font-size: 12.5px;">
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" name="show_logo" value="1" <?= !empty($tpl['show_logo']) ? 'checked' : '' ?> style="accent-color: #FF5C6A;">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #D4D4D8;">
+                                <input type="checkbox" name="show_logo" id="editorShowLogo" value="1" <?= !empty($tpl['show_logo']) ? 'checked' : '' ?> style="accent-color: #E50919;" onchange="window.syncEditorPreview()">
                                 <span>Store Logo</span>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" name="show_tax_id" value="1" <?= !empty($tpl['show_tax_id']) ? 'checked' : '' ?> style="accent-color: #FF5C6A;">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #D4D4D8;">
+                                <input type="checkbox" name="show_tax_id" id="editorShowTax" value="1" <?= !empty($tpl['show_tax_id']) ? 'checked' : '' ?> style="accent-color: #E50919;" onchange="window.syncEditorPreview()">
                                 <span>Tax / GST Details</span>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" name="show_carrier_info" value="1" <?= !empty($tpl['show_carrier_info']) ? 'checked' : '' ?> style="accent-color: #FF5C6A;">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #D4D4D8;">
+                                <input type="checkbox" name="show_carrier_info" id="editorShowCarrier" value="1" <?= !empty($tpl['show_carrier_info']) ? 'checked' : '' ?> style="accent-color: #E50919;" onchange="window.syncEditorPreview()">
                                 <span>Courier &amp; Tracking</span>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" name="show_payment_method" value="1" <?= !empty($tpl['show_payment_method']) ? 'checked' : '' ?> style="accent-color: #FF5C6A;">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #D4D4D8;">
+                                <input type="checkbox" name="show_payment_method" id="editorShowPayment" value="1" <?= !empty($tpl['show_payment_method']) ? 'checked' : '' ?> style="accent-color: #E50919;" onchange="window.syncEditorPreview()">
                                 <span>Payment Mode</span>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" name="show_terms_and_conditions" value="1" <?= !empty($tpl['show_terms_and_conditions']) ? 'checked' : '' ?> style="accent-color: #FF5C6A;">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #D4D4D8;">
+                                <input type="checkbox" name="show_terms_and_conditions" id="editorShowTerms" value="1" <?= !empty($tpl['show_terms_and_conditions']) ? 'checked' : '' ?> style="accent-color: #E50919;" onchange="window.syncEditorPreview()">
                                 <span>Terms &amp; Notes</span>
                             </label>
-                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
-                                <input type="checkbox" name="show_signatory" value="1" <?= !empty($tpl['show_signatory']) ? 'checked' : '' ?> style="accent-color: #FF5C6A;">
+                            <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: #D4D4D8;">
+                                <input type="checkbox" name="show_signatory" id="editorShowSignatory" value="1" <?= !empty($tpl['show_signatory']) ? 'checked' : '' ?> style="accent-color: #E50919;" onchange="window.syncEditorPreview()">
                                 <span>Signatory Block</span>
                             </label>
                         </div>
@@ -1985,17 +2159,17 @@ $receiptPresets = [
                         <h4 class="form-section-title">✍️ Authorized Signature Image</h4>
                         <div style="margin-bottom: 14px;">
                             <label style="font-size: 12px; font-weight: 600; color: #D4D4D8; display: block; margin-bottom: 4px;">Upload Signature (PNG, SVG &bull; Optional)</label>
-                            <input type="file" name="signature_file" accept="image/*" class="form-control" style="font-size: 12px;">
+                            <input type="file" name="signature_file" accept="image/*" class="form-control" style="font-size: 12px;" onchange="window.previewModalSignature(this)">
                         </div>
 
                         <h4 class="form-section-title">📝 Footer &amp; Terms</h4>
                         <div style="margin-bottom: 12px;">
                             <label style="font-size: 12px; font-weight: 600; color: #D4D4D8; display: block; margin-bottom: 4px;">Footer Note</label>
-                            <input type="text" name="custom_footer_note" value="<?= htmlspecialchars($tpl['custom_footer_note'] ?? 'Thank you for choosing ProBird Sports.') ?>" class="form-control">
+                            <input type="text" name="custom_footer_note" id="editorFooterNote" value="<?= htmlspecialchars($tpl['custom_footer_note'] ?? 'Thank you for choosing ProBird Sports.') ?>" class="form-control" oninput="window.syncEditorPreview()">
                         </div>
                         <div>
                             <label style="font-size: 12px; font-weight: 600; color: #D4D4D8; display: block; margin-bottom: 4px;">Standard Terms &amp; Policies</label>
-                            <textarea name="terms_text" rows="3" class="form-control"><?= htmlspecialchars($tpl['terms_text'] ?? '') ?></textarea>
+                            <textarea name="terms_text" id="editorTermsText" rows="3" class="form-control"><?= htmlspecialchars($tpl['terms_text'] ?? '') ?></textarea>
                         </div>
                     </div>
 
@@ -2003,27 +2177,48 @@ $receiptPresets = [
                     <div class="editor-preview-panel">
                         <div class="paper-document-card" style="width: 100%; max-width: 440px; font-size: 11px;">
                             <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px;">
-                                <strong style="color: #FF5C6A; font-size: 16px;">ProBird Sports&reg;</strong>
+                                <div>
+                                    <?php if (!empty($tpl['logo_url'])): ?>
+                                        <img src="../<?= htmlspecialchars($tpl['logo_url']) ?>" alt="Logo" id="modalPreviewLogo" onerror="this.style.display='none';" style="<?= !empty($tpl['show_logo']) ? 'display: block;' : 'display: none;' ?> max-height: 26px; object-fit: contain; margin-bottom: 4px;">
+                                    <?php endif; ?>
+                                    <strong style="color: #FFFFFF; font-size: 16px;" id="modalPreviewBrand"><?= htmlspecialchars(!empty($tpl['brand_name']) ? $tpl['brand_name'] : 'ProBird Sports') ?>&reg;</strong>
+                                    <div id="modalPreviewTaxRow" style="font-size: 9px; color: #FF5C6A; margin-top: 2px; <?= !empty($tpl['show_tax_id']) && !empty($tpl['tax_id']) ? 'display: block;' : 'display: none;' ?>"><?= htmlspecialchars($tpl['tax_id'] ?? '') ?></div>
+                                </div>
                                 <div style="text-align: right;">
-                                    <div style="font-size: 13px; font-weight: 800; color: #FF5C6A;" id="modalPreviewTitle"><?= $hasGst ? 'TAX INVOICE' : 'INVOICE' ?></div>
-                                    <div style="color: #A1A1AA; font-size: 10px;">INV-2026-001245</div>
+                                    <div style="font-size: 13px; font-weight: 800; color: #FF5C6A;" id="modalPreviewTitle"><?= htmlspecialchars($invHeaderTitle) ?></div>
+                                    <div style="color: #A1A1AA; font-size: 10px;"><?= htmlspecialchars($tpl['invoice_prefix'] ?? 'INV') ?>-2026-001245</div>
                                 </div>
                             </div>
-                            <div style="background: #E50919; color: #FFF; padding: 4px 6px; font-size: 10px; font-weight: 700; margin-bottom: 8px;" id="modalPreviewHeader">
+                            <div style="background: <?= htmlspecialchars($invPrimary) ?>; color: #FFF; padding: 5px 8px; font-size: 10px; font-weight: 700; margin-bottom: 8px; border-radius: 3px;" id="modalPreviewHeader">
                                 Line Items &amp; Calculations
                             </div>
-                            <div style="font-size: 10px; color: #D4D4D8; margin-bottom: 12px;">
-                                <div style="display: flex; justify-content: space-between; padding: 2px 0;">
-                                    <span>English Willow Cricket Bat x2</span>
-                                    <span>₹1,498.00</span>
-                                </div>
-                                <div style="display: flex; justify-content: space-between; padding: 2px 0;">
-                                    <span>Moringa Powder (200g) x1</span>
-                                    <span>₹299.00</span>
-                                </div>
+                            <div style="font-size: 10px; color: #D4D4D8; margin-bottom: 10px;">
+                                <?php foreach ($previewItems as $pItem): ?>
+                                    <div style="display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+                                        <span><?= htmlspecialchars($pItem['title']) ?> &times; <?= $pItem['qty'] ?></span>
+                                        <span>₹<?= number_format($pItem['total'], 2) ?></span>
+                                    </div>
+                                <?php endforeach; ?>
                             </div>
-                            <div style="border-top: 1px solid rgba(255, 255, 255, 0.11); padding-top: 6px; text-align: right; font-weight: 800; font-size: 12.5px; color: #FF5C6A;">
-                                Total Amount: <?= $hasGst ? '₹1,886.85' : '₹1,797.00' ?>
+                            <?php if ($hasGst): ?>
+                            <div style="font-size: 9.5px; color: #A1A1AA; display: flex; justify-content: space-between; margin-bottom: 4px;">
+                                <span>GST (5%)</span>
+                                <span>₹<?= number_format($previewGstAmt, 2) ?></span>
+                            </div>
+                            <?php endif; ?>
+                            <div style="border-top: 1px solid rgba(255, 255, 255, 0.14); padding-top: 6px; text-align: right; font-weight: 800; font-size: 12.5px; color: #FF5C6A;" id="modalPreviewTotal">
+                                Total Amount: ₹<?= number_format($previewGrandTotal, 2) ?>
+                            </div>
+                            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 12px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
+                                <div id="modalPreviewFooter" style="font-size: 9px; color: #A1A1AA; max-width: 65%;"><?= htmlspecialchars($tpl['custom_footer_note'] ?? 'Thank you for choosing ProBird Sports.') ?></div>
+                                <div id="modalPreviewSignatory" style="text-align: right; <?= !isset($tpl['show_signatory']) || !empty($tpl['show_signatory']) ? 'display: block;' : 'display: none;' ?>">
+                                    <?php if (!empty($signatureUrl)): ?>
+                                        <img src="../<?= htmlspecialchars($signatureUrl) ?>" id="modalPreviewSigImg" alt="Signature" onerror="this.style.display='none';" style="max-height: 28px; max-width: 90px; object-fit: contain; display: block; margin-left: auto;">
+                                    <?php else: ?>
+                                        <img src="" id="modalPreviewSigImg" alt="Signature" style="display: none; max-height: 28px; max-width: 90px; object-fit: contain; margin-left: auto;">
+                                    <?php endif; ?>
+                                    <div style="font-size: 9px; color: #FFFFFF; font-weight: 700; border-top: 1px dashed rgba(255,255,255,0.3); padding-top: 2px; margin-top: 4px;"><?= htmlspecialchars($tpl['signatory_name'] ?? 'Authorized Signatory') ?></div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -2054,16 +2249,16 @@ $receiptPresets = [
                 <button type="button" onclick="window.closeDocumentPreviewModal()" style="background: none; border: none; font-size: 24px; color: #A1A1AA; cursor: pointer;">&times;</button>
             </div>
             <div style="padding: 24px; text-align: center; background: #08080A;">
-                <div style="display: flex; justify-content: center; gap: 14px; margin-bottom: 20px;">
-                    <a href="invoice.php?id=<?= urlencode($orderIdForPreview) ?>" target="_blank" class="btn-create-template" style="text-decoration: none;">
-                        <span>📄 View Full A4 Invoice</span>
+                <div style="display: flex; justify-content: center; gap: 14px; margin-bottom: 20px; flex-wrap: wrap;">
+                    <a href="invoice.php?id=<?= urlencode($orderIdForPreview) ?>&preset=<?= urlencode($activeTheme) ?>" target="_blank" class="btn-create-template" style="text-decoration: none;">
+                        <span>📄 View Full A4 Invoice (<?= htmlspecialchars($invoicePresets[$activeTheme]['name'] ?? 'Default') ?>)</span>
                     </a>
-                    <a href="receipt.php?id=<?= urlencode($orderIdForPreview) ?>" target="_blank" class="btn-header-store" style="text-decoration: none;">
-                        <span>🧾 View POS Receipt</span>
+                    <a href="receipt.php?id=<?= urlencode($orderIdForPreview) ?>&preset=<?= urlencode($activeReceiptTheme) ?>" target="_blank" class="btn-header-store" style="text-decoration: none;">
+                        <span>🧾 View POS Receipt (<?= htmlspecialchars($receiptPresets[$activeReceiptTheme]['name'] ?? 'Default') ?>)</span>
                     </a>
                 </div>
                 <div style="font-size: 12px; color: #A1A1AA;">
-                    Documents open in a dedicated browser tab formatted with print stylesheets (Auto A4 and Thermal 80mm).
+                    Documents open in a dedicated browser tab formatted with print stylesheets (Auto A4 and Thermal 58mm / 80mm).
                 </div>
             </div>
         </div>
@@ -2096,39 +2291,62 @@ $receiptPresets = [
         if (noGstMsg) noGstMsg.style.display = isRegistered ? 'none' : 'block';
     };
 
-    // 3. Filter template cards by search
-    window.filterTemplateCards = function(query) {
-        const q = query.toLowerCase().trim();
-        document.querySelectorAll('.template-preset-card').forEach(card => {
+    const PRESET_LABELS = {
+        classic_executive: 'Classic Executive',
+        botanical_luxury: 'ProBird Signature',
+        modern_minimal: 'Modern Minimalist',
+        b2b_wholesale: 'B2B Wholesale Hub',
+        thermal_standard: 'Standard Receipt',
+        thermal_compact: 'Compact Receipt',
+        thermal_58mm: 'Thermal Receipt 58mm',
+        thermal_80mm: 'Thermal Receipt 80mm'
+    };
+
+    // 3. Combined Search + Status Filter with Empty State
+    window.applyTemplateFilters = function() {
+        const q = (document.getElementById('tplSearchInput')?.value || '').toLowerCase().trim();
+        const statusEl = document.getElementById('tplStatusFilter');
+        const status = statusEl ? statusEl.value : 'ALL';
+        const cards = document.querySelectorAll('.template-preset-card');
+        let visibleCount = 0;
+
+        cards.forEach(card => {
             const title = card.querySelector('.preset-title')?.textContent.toLowerCase() || '';
             const desc = card.querySelector('.preset-desc')?.textContent.toLowerCase() || '';
-            if (!q || title.includes(q) || desc.includes(q)) {
-                card.style.display = 'flex';
-            } else {
-                card.style.display = 'none';
-            }
+            const st = card.getAttribute('data-status') || 'ACTIVE';
+            const matchesSearch = !q || title.includes(q) || desc.includes(q);
+            const matchesStatus = (status === 'ALL' || st === status);
+            const visible = matchesSearch && matchesStatus;
+            card.style.display = visible ? 'flex' : 'none';
+            if (visible) visibleCount++;
         });
+
+        const emptyEl = document.getElementById('tplEmptyState');
+        if (emptyEl) {
+            emptyEl.style.display = (cards.length > 0 && visibleCount === 0) ? 'block' : 'none';
+        }
     };
 
-    // 4. Filter template cards by status
-    window.filterTemplateStatus = function(status) {
-        document.querySelectorAll('.template-preset-card').forEach(card => {
-            const st = card.getAttribute('data-status') || '';
-            if (status === 'ALL' || st === status) {
-                card.style.display = 'flex';
-            } else {
-                card.style.display = 'none';
-            }
-        });
+    window.resetTemplateFilters = function() {
+        const searchEl = document.getElementById('tplSearchInput');
+        const statusEl = document.getElementById('tplStatusFilter');
+        if (searchEl) searchEl.value = '';
+        if (statusEl) statusEl.value = 'ALL';
+        window.applyTemplateFilters();
     };
 
-    // 5. Modal Helpers
+    window.filterTemplateCards = window.applyTemplateFilters;
+    window.filterTemplateStatus = window.applyTemplateFilters;
+
+    // 5. Modal & Upload Helpers
     window.openTemplateEditor = function(docType, presetId) {
         document.getElementById('editorDocType').value = docType;
         if (presetId) {
             document.getElementById('editorThemeStyle').value = presetId;
-            document.getElementById('editorModalTitle').textContent = 'Customize ' + presetId.replace('_', ' ').toUpperCase() + ' Template';
+            const friendly = PRESET_LABELS[presetId] || presetId.replace(/_/g, ' ').toUpperCase();
+            document.getElementById('editorModalTitle').textContent = 'Customize ' + friendly;
         }
+        window.syncEditorPreview();
         document.getElementById('templateEditorModal').style.display = 'flex';
     };
 
@@ -2144,16 +2362,18 @@ $receiptPresets = [
         document.getElementById('documentPreviewModal').style.display = 'none';
     };
 
-    window.openFullscreenPreview = function() {
-        window.open('invoice.php?id=<?= urlencode($orderIdForPreview) ?>', '_blank');
+    window.openFullscreenPreview = function(docType, presetId) {
+        const file = (docType === 'receipt') ? 'receipt.php' : 'invoice.php';
+        const qs = presetId ? ('&preset=' + encodeURIComponent(presetId)) : '';
+        window.open(file + '?id=<?= urlencode($orderIdForPreview) ?>' + qs, '_blank');
     };
 
     window.previewSpecificPreset = function(presetId) {
-        window.open('invoice.php?id=<?= urlencode($orderIdForPreview) ?>&preset=' + encodeURIComponent(presetId), '_blank');
+        window.location.href = 'templates.php?tab=invoice&preview=' + encodeURIComponent(presetId);
     };
 
     window.previewReceiptPreset = function(presetId) {
-        window.open('receipt.php?id=<?= urlencode($orderIdForPreview) ?>&preset=' + encodeURIComponent(presetId), '_blank');
+        window.location.href = 'templates.php?tab=receipt&preview=' + encodeURIComponent(presetId);
     };
 
     window.setReceiptWidth = function(width) {
@@ -2161,17 +2381,73 @@ $receiptPresets = [
         if (canvas) {
             canvas.style.maxWidth = (width === '58mm') ? '240px' : '320px';
         }
+        const b58 = document.getElementById('recWidth58Btn');
+        const b80 = document.getElementById('recWidth80Btn');
+        if (b58 && b80) {
+            b58.style.borderColor = (width === '58mm') ? '#E50919' : 'rgba(255, 255, 255, 0.11)';
+            b58.style.color = (width === '58mm') ? '#FF5C6A' : '#D4D4D8';
+            b58.style.fontWeight = (width === '58mm') ? '700' : '600';
+            b80.style.borderColor = (width === '80mm') ? '#E50919' : 'rgba(255, 255, 255, 0.11)';
+            b80.style.color = (width === '80mm') ? '#FF5C6A' : '#D4D4D8';
+            b80.style.fontWeight = (width === '80mm') ? '700' : '600';
+        }
     };
 
     // Sync live editor changes to mini preview in modal
     window.syncEditorPreview = function() {
         const title = document.getElementById('editorHeaderTitle')?.value;
         const color = document.getElementById('editorPrimaryColor')?.value;
-        if (title) document.getElementById('modalPreviewTitle').textContent = title;
+        const footer = document.getElementById('editorFooterNote')?.value;
+        const showLogo = document.getElementById('editorShowLogo')?.checked;
+        const showTax = document.getElementById('editorShowTax')?.checked;
+        const showSig = document.getElementById('editorShowSignatory')?.checked;
+
+        const titleEl = document.getElementById('modalPreviewTitle');
+        const headerEl = document.getElementById('modalPreviewHeader');
+        const totalEl = document.getElementById('modalPreviewTotal');
+        const footerEl = document.getElementById('modalPreviewFooter');
+        const logoEl = document.getElementById('modalPreviewLogo');
+        const taxEl = document.getElementById('modalPreviewTaxRow');
+        const sigEl = document.getElementById('modalPreviewSignatory');
+
+        if (title !== undefined && titleEl) titleEl.textContent = title || 'INVOICE';
+        if (footer !== undefined && footerEl) footerEl.textContent = footer;
         if (color) {
-            document.getElementById('modalPreviewHeader').style.background = color;
-            document.getElementById('modalPreviewTitle').style.color = color;
+            if (headerEl) headerEl.style.background = color;
+            if (titleEl) titleEl.style.color = color;
+            if (totalEl) totalEl.style.color = color;
         }
+        if (logoEl && showLogo !== undefined) logoEl.style.display = showLogo ? 'block' : 'none';
+        if (taxEl && showTax !== undefined) taxEl.style.display = showTax ? 'block' : 'none';
+        if (sigEl && showSig !== undefined) sigEl.style.display = showSig ? 'block' : 'none';
+    };
+
+    window.previewCompanySignature = function(input) {
+        if (!input?.files?.[0]) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            const img = document.getElementById('companySigPreview');
+            const noTxt = document.getElementById('noSigText');
+            if (img) {
+                img.src = ev.target.result;
+                img.style.display = 'block';
+            }
+            if (noTxt) noTxt.style.display = 'none';
+        };
+        reader.readAsDataURL(input.files[0]);
+    };
+
+    window.previewModalSignature = function(input) {
+        if (!input?.files?.[0]) return;
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            const img = document.getElementById('modalPreviewSigImg');
+            if (img) {
+                img.src = ev.target.result;
+                img.style.display = 'block';
+            }
+        };
+        reader.readAsDataURL(input.files[0]);
     };
 
     window.toggleCardMenu = function(btn, e) {

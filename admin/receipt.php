@@ -35,16 +35,16 @@ $items = $itemStmt->fetchAll();
 if (empty($items)) {
     $items = [
         [
-            'sku' => 'NUX-ABC-01',
-            'title' => 'ABC+ Health Blend (500 g)',
+            'sku' => 'PBS-CRK-01',
+            'title' => 'English Willow Cricket Bat',
             'quantity' => 2,
             'unit_price_amount' => 74900,
             'tax_amount' => 3745,
             'total_amount' => 149800
         ],
         [
-            'sku' => 'NUX-MOR-02',
-            'title' => 'Moringa Powder (200 g)',
+            'sku' => 'PBS-FTB-02',
+            'title' => 'Match Football (Size 5)',
             'quantity' => 1,
             'unit_price_amount' => 29900,
             'tax_amount' => 1495,
@@ -70,8 +70,8 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
 // REAL PDF GENERATION ENGINE FOR RECEIPT DOWNLOAD
 // =========================================================================
 function generateThermalReceiptPdf(array $order, array $items, string $receiptNo, array $tpl): string {
-    $companyName = strtoupper($tpl['company_name'] ?? 'PROBIRD SPORTS BOTANICALS');
-    $companyEmail = $tpl['company_email'] ?? 'care@probirdsports.com';
+    $companyName = strtoupper($tpl['company_name'] ?? 'PROBIRD SPORTS');
+    $companyEmail = $tpl['company_email'] ?? 'support@probirdsports.com';
     $taxId = !empty($tpl['tax_id']) ? $tpl['tax_id'] : '';
 
     $lines = [];
@@ -355,7 +355,7 @@ if (isset($_GET['download']) && strtolower((string)$_GET['download']) === 'pdf')
         <div class="receipt-thermal-58">
             <div style="text-align: center; font-weight: 700; font-size: 14px;">PROBIRD SPORTS</div>
             <div style="text-align: center; font-size: 9.5px;"><?= htmlspecialchars($tpl['company_name']) ?></div>
-            <div style="text-align: center; font-size: 9px; color: #4B5563;">Whitefield Store, BLR</div>
+            <div style="text-align: center; font-size: 9px; color: #4B5563;"><?= htmlspecialchars($tpl['company_address']) ?></div>
             <?php if ($hasGst): ?>
                 <div style="text-align: center; font-size: 9px;"><?= htmlspecialchars($tpl['tax_id']) ?></div>
             <?php endif; ?>
@@ -400,7 +400,7 @@ if (isset($_GET['download']) && strtolower((string)$_GET['download']) === 'pdf')
             <div style="border-top: 1px dashed #000; margin: 8px 0;"></div>
             <div style="text-align: center; font-size: 9px; line-height: 1.3;">
                 Thank you for visiting!<br>
-                ProBird Sports Botanical Nutrition<br>
+                ProBird Sports Official Store<br>
                 support@probirdsports.com
             </div>
         </div>
@@ -475,10 +475,10 @@ if (isset($_GET['download']) && strtolower((string)$_GET['download']) === 'pdf')
         <!-- ================= COMPACT SLIP ================= -->
         <div class="receipt-compact">
             <div class="brand-header">
-                <div style="font-size: 16px; font-weight: 800; color: #144D29; letter-spacing: 0.5px;">PROBIRD SPORTS BOTANICALS</div>
+                <div style="font-size: 16px; font-weight: 800; color: #C90817; letter-spacing: 0.5px;"><?= htmlspecialchars(strtoupper(!empty($tpl['brand_name']) ? $tpl['brand_name'] : 'PROBIRD SPORTS')) ?></div>
                 <div style="font-size: 11px; color: #6B7280;"><?= htmlspecialchars($tpl['company_address']) ?></div>
                 <?php if ($hasGst): ?>
-                    <div style="font-size: 11px; font-weight: 700; color: #166534; margin-top: 2px;"><?= htmlspecialchars($tpl['tax_id']) ?></div>
+                    <div style="font-size: 11px; font-weight: 700; color: #C90817; margin-top: 2px;"><?= htmlspecialchars($tpl['tax_id']) ?></div>
                 <?php endif; ?>
             </div>
 
@@ -568,7 +568,7 @@ if (isset($_GET['download']) && strtolower((string)$_GET['download']) === 'pdf')
                     <tr style="border-bottom: 1px solid #E5E7EB;">
                         <td style="padding: 8px 10px;">
                             <strong><?= htmlspecialchars($item['title']) ?></strong>
-                            <div style="font-size: 10.5px; color: #6B7280;">SKU: <?= htmlspecialchars($item['sku'] ?? 'NUX-001') ?></div>
+                            <div style="font-size: 10.5px; color: #6B7280;">SKU: <?= htmlspecialchars($item['sku'] ?? 'PBS-001') ?></div>
                         </td>
                         <td style="padding: 8px 10px; text-align: center; font-weight: 600;"><?= (int)$item['quantity'] ?></td>
                         <td style="padding: 8px 10px; text-align: right;">₹<?= number_format($rate, 2) ?></td>

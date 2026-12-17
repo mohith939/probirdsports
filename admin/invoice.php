@@ -39,16 +39,16 @@ $items = $itemStmt->fetchAll();
 if (empty($items)) {
     $items = [
         [
-            'sku' => 'NUX-ABC-01',
-            'title' => 'ABC+ Health Blend (500 g)',
+            'sku' => 'PBS-CRK-01',
+            'title' => 'English Willow Cricket Bat',
             'quantity' => 2,
             'unit_price_amount' => 74900,
             'tax_amount' => 3745,
             'total_amount' => 149800
         ],
         [
-            'sku' => 'NUX-MOR-02',
-            'title' => 'Moringa Powder (200 g)',
+            'sku' => 'PBS-FTB-02',
+            'title' => 'Match Football (Size 5)',
             'quantity' => 1,
             'unit_price_amount' => 29900,
             'tax_amount' => 1495,
@@ -168,24 +168,24 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
         }
 
         /* -------------------------------------------------------------
-           PRESET 2: BOTANICAL SIGNATURE (NO LEAF WATERMARK)
+           PRESET 2: PROBIRD SIGNATURE
         --------------------------------------------------------------*/
         .preset-botanical_luxury {
             font-family: 'Plus Jakarta Sans', sans-serif;
-            border-top: 6px solid #166534;
+            border-top: 6px solid #C90817;
         }
         .preset-botanical_luxury .brand-title {
             font-family: 'Cormorant Garamond', Georgia, serif;
             font-size: 32px;
             font-weight: 700;
-            color: #166534;
+            color: #C90817;
             letter-spacing: 0.5px;
         }
         .preset-botanical_luxury .doc-title {
             font-family: 'Cormorant Garamond', Georgia, serif;
             font-size: 24px;
             font-weight: 700;
-            color: #166534;
+            color: #C90817;
             letter-spacing: 1.5px;
             text-transform: uppercase;
         }
@@ -193,7 +193,7 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
-            border-bottom: 1px solid #BBF7D0;
+            border-bottom: 1px solid #FECACA;
             padding-bottom: 20px;
             margin-bottom: 24px;
         }
@@ -203,16 +203,16 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
             margin: 20px 0;
         }
         .preset-botanical_luxury table.items-table th {
-            background: #F0FDF4;
-            color: #166534;
+            background: #FEF2F2;
+            color: #C90817;
             font-family: 'Cormorant Garamond', Georgia, serif;
             font-size: 15px;
             font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             padding: 10px 14px;
-            border-top: 1.5px solid #166534;
-            border-bottom: 1.5px solid #166534;
+            border-top: 1.5px solid #C90817;
+            border-bottom: 1.5px solid #C90817;
         }
         .preset-botanical_luxury table.items-table td {
             padding: 12px 14px;
@@ -394,9 +394,9 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
                         <td style="text-align: center; color: #64748B;"><?= $i++ ?></td>
                         <td>
                             <strong><?= htmlspecialchars($item['title']) ?></strong>
-                            <div style="font-size: 11px; color: #64748B;">SKU: <?= htmlspecialchars($item['sku'] ?? 'NUX-001') ?></div>
+                            <div style="font-size: 11px; color: #64748B;">SKU: <?= htmlspecialchars($item['sku'] ?? 'PBS-001') ?></div>
                         </td>
-                        <td style="text-align: center; font-family: monospace;">2106 90 99</td>
+                        <td style="text-align: center; font-family: monospace;">9506 99 90</td>
                         <td style="text-align: center; font-weight: 700;"><?= $qty ?></td>
                         <td style="text-align: right;">₹<?= number_format($rate, 2) ?></td>
                         <td style="text-align: right;">₹<?= number_format($itemTaxable, 2) ?></td>
@@ -453,7 +453,7 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
                 <div style="text-align: right; width: 200px;">
                     <div style="font-size: 11px; color: #0F172A; font-weight: 700; margin-bottom: 4px;">For <?= htmlspecialchars($tpl['company_name']) ?>:</div>
                     <?php if ($sigSrc): ?>
-                        <img src="<?= htmlspecialchars($sigSrc) ?>" alt="Signature" style="max-height: 48px; max-width: 150px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
+                        <img src="<?= htmlspecialchars($sigSrc) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 48px; max-width: 150px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                     <?php endif; ?>
                     <div style="height: 30px; border-bottom: 1px solid #0F172A; margin-bottom: 4px;"></div>
                     <strong style="color: #0F172A; font-size: 12px;"><?= htmlspecialchars($tpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
@@ -516,7 +516,7 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
                         <td style="color: #94A3B8;"><?= $i++ ?></td>
                         <td>
                             <strong style="color: #0F172A;"><?= htmlspecialchars($item['title']) ?></strong>
-                            <div style="font-size: 11px; color: #94A3B8;">SKU: <?= htmlspecialchars($item['sku'] ?? 'NUX-001') ?></div>
+                            <div style="font-size: 11px; color: #94A3B8;">SKU: <?= htmlspecialchars($item['sku'] ?? 'PBS-001') ?></div>
                         </td>
                         <td style="text-align: center; font-weight: 600;"><?= (int)$item['quantity'] ?></td>
                         <td style="text-align: right;">₹<?= number_format($rate, 2) ?></td>
@@ -553,7 +553,7 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
                 </div>
                 <div style="text-align: right;">
                     <?php if ($sigSrc): ?>
-                        <img src="<?= htmlspecialchars($sigSrc) ?>" alt="Signature" style="max-height: 44px; max-width: 140px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
+                        <img src="<?= htmlspecialchars($sigSrc) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 44px; max-width: 140px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                     <?php endif; ?>
                     <div style="width: 160px; border-bottom: 1px solid #CBD5E1; height: 24px; margin-left: auto;"></div>
                     <strong style="font-size: 12px; color: #0F172A;"><?= htmlspecialchars($tpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
@@ -561,53 +561,53 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
             </div>
 
         <?php elseif ($preset === 'botanical_luxury'): ?>
-            <!-- ================= BOTANICAL SIGNATURE (NO LEAF WATERMARK) ================= -->
+            <!-- ================= PROBIRD SIGNATURE ================= -->
             <div class="header-bar">
                 <div>
                     <?php if (!empty($tpl['logo_url'])): ?>
-                        <img src="../<?= htmlspecialchars($tpl['logo_url']) ?>" alt="Logo" style="max-height: 40px; margin-bottom: 6px;">
+                        <img src="../<?= htmlspecialchars($tpl['logo_url']) ?>" alt="Logo" onerror="this.style.display='none';" style="max-height: 40px; margin-bottom: 6px;">
                     <?php endif; ?>
-                    <div class="brand-title"><?= htmlspecialchars($tpl['brand_name'] ?: 'ProBird Sports Botanicals') ?></div>
-                    <div style="font-size: 13px; color: #166534; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic;">
+                    <div class="brand-title"><?= htmlspecialchars($tpl['brand_name'] ?: 'ProBird Sports') ?></div>
+                    <div style="font-size: 13px; color: #C90817; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic;">
                         <?= htmlspecialchars($tpl['company_name']) ?>
                     </div>
                     <div style="font-size: 11.5px; color: #4B5563; margin-top: 2px;">
                         <?= htmlspecialchars($tpl['company_address']) ?>
                     </div>
                     <?php if ($hasGst): ?>
-                        <div style="font-size: 11.5px; font-weight: 700; color: #166534; margin-top: 2px;"><?= htmlspecialchars($tpl['tax_id']) ?></div>
+                        <div style="font-size: 11.5px; font-weight: 700; color: #C90817; margin-top: 2px;"><?= htmlspecialchars($tpl['tax_id']) ?></div>
                     <?php endif; ?>
                 </div>
 
                 <div style="text-align: right;">
                     <div class="doc-title"><?= $hasGst ? 'TAX INVOICE' : 'INVOICE' ?></div>
-                    <div style="font-size: 12.5px; color: #4B5563; margin-top: 4px;">Invoice No: <strong style="color: #166534;"><?= htmlspecialchars($invoiceNumber) ?></strong></div>
+                    <div style="font-size: 12.5px; color: #4B5563; margin-top: 4px;">Invoice No: <strong style="color: #C90817;"><?= htmlspecialchars($invoiceNumber) ?></strong></div>
                     <div style="font-size: 12px; color: #6B7280;">Date: <?= $invoiceDate ?></div>
                     <div style="font-size: 12px; color: #6B7280;">Order: <?= htmlspecialchars($order['order_number']) ?></div>
                 </div>
             </div>
 
-            <!-- Luxury Customer Box -->
-            <div style="background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 6px; padding: 14px 18px; margin-bottom: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 12.5px;">
+            <!-- Signature Customer Box -->
+            <div style="background: #FEF2F2; border: 1px solid #FECACA; border-radius: 6px; padding: 14px 18px; margin-bottom: 22px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; font-size: 12.5px;">
                 <div>
-                    <span style="font-family: 'Cormorant Garamond', serif; font-size: 14px; font-weight: 700; color: #166534; text-transform: uppercase;">Billed Recipient</span>
-                    <div style="font-weight: 700; color: #14221A; margin-top: 2px;"><?= htmlspecialchars($order['shipping_name'] ?? 'Valued Customer') ?></div>
+                    <span style="font-family: 'Cormorant Garamond', serif; font-size: 14px; font-weight: 700; color: #C90817; text-transform: uppercase;">Billed Recipient</span>
+                    <div style="font-weight: 700; color: #111827; margin-top: 2px;"><?= htmlspecialchars($order['shipping_name'] ?? 'Valued Customer') ?></div>
                     <div style="color: #4B5563;"><?= htmlspecialchars($order['shipping_phone'] ?? '') ?> &bull; <?= htmlspecialchars($order['shipping_email'] ?? '') ?></div>
                 </div>
                 <div>
-                    <span style="font-family: 'Cormorant Garamond', serif; font-size: 14px; font-weight: 700; color: #166534; text-transform: uppercase;">Delivery Destination</span>
+                    <span style="font-family: 'Cormorant Garamond', serif; font-size: 14px; font-weight: 700; color: #C90817; text-transform: uppercase;">Delivery Destination</span>
                     <div style="color: #4B5563; margin-top: 2px;">
                         <?= htmlspecialchars($order['shipping_address_line1'] ?? '') ?>, <?= htmlspecialchars($order['shipping_city'] ?? '') ?>, <?= htmlspecialchars($order['shipping_state'] ?? '') ?> - <?= htmlspecialchars($order['shipping_postal_code'] ?? '') ?>
                     </div>
                 </div>
             </div>
 
-            <!-- Luxury Table -->
+            <!-- Signature Table -->
             <table class="items-table">
                 <thead>
                     <tr>
                         <th style="width: 35px; text-align: center;">#</th>
-                        <th>Botanical Product Selection</th>
+                        <th>Sports Equipment &amp; Apparel</th>
                         <th style="width: 60px; text-align: center;">Qty</th>
                         <th style="width: 100px; text-align: right;">Unit Rate</th>
                         <th style="width: 120px; text-align: right;">Amount (INR)</th>
@@ -621,14 +621,14 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
                         $amt = ($item['total_amount'] ?? ($rate * $item['quantity'] * 100)) / 100;
                     ?>
                     <tr>
-                        <td style="text-align: center; color: #166534; font-family: 'Cormorant Garamond', serif; font-size: 15px;"><?= $i++ ?></td>
+                        <td style="text-align: center; color: #C90817; font-family: 'Cormorant Garamond', serif; font-size: 15px;"><?= $i++ ?></td>
                         <td>
-                            <strong style="color: #14221A;"><?= htmlspecialchars($item['title']) ?></strong>
-                            <div style="font-size: 11px; color: #166534; font-style: italic;">Natural Extract &bull; <?= htmlspecialchars($item['sku'] ?? 'NUX-001') ?></div>
+                            <strong style="color: #111827;"><?= htmlspecialchars($item['title']) ?></strong>
+                            <div style="font-size: 11px; color: #C90817; font-style: italic;">ProBird Gear &bull; <?= htmlspecialchars($item['sku'] ?? 'PBS-001') ?></div>
                         </td>
                         <td style="text-align: center; font-weight: 700;"><?= (int)$item['quantity'] ?></td>
                         <td style="text-align: right;">₹<?= number_format($rate, 2) ?></td>
-                        <td style="text-align: right; font-weight: 700; color: #166534;">₹<?= number_format($amt, 2) ?></td>
+                        <td style="text-align: right; font-weight: 700; color: #C90817;">₹<?= number_format($amt, 2) ?></td>
                     </tr>
                     <?php endforeach; ?>
                 </tbody>
@@ -661,7 +661,7 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
                 </div>
                 <div style="text-align: right; width: 180px;">
                     <?php if ($sigSrc): ?>
-                        <img src="<?= htmlspecialchars($sigSrc) ?>" alt="Signature" style="max-height: 48px; max-width: 150px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
+                        <img src="<?= htmlspecialchars($sigSrc) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 48px; max-width: 150px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                     <?php endif; ?>
                     <div style="height: 30px; border-bottom: 1px dashed #166534; margin-bottom: 4px;"></div>
                     <strong style="color: #14221A; font-size: 12px;"><?= htmlspecialchars($tpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
@@ -737,7 +737,7 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
                         <td style="text-align: center; color: #586B5F;"><?= $i++ ?></td>
                         <td>
                             <strong><?= htmlspecialchars($item['title']) ?></strong>
-                            <div style="font-size: 11px; color: #586B5F;">SKU: <?= htmlspecialchars($item['sku'] ?? 'NUX-GEN') ?></div>
+                            <div style="font-size: 11px; color: #586B5F;">SKU: <?= htmlspecialchars($item['sku'] ?? 'PBS-GEN') ?></div>
                         </td>
                         <td style="text-align: center; font-weight: 600;"><?= (int)$item['quantity'] ?></td>
                         <td style="text-align: right;">₹<?= number_format($rate, 2) ?></td>
@@ -776,7 +776,7 @@ $sigSrc = $sigUrl ? (str_starts_with($sigUrl, 'http') || str_starts_with($sigUrl
                 </div>
                 <div style="text-align: right; width: 180px;">
                     <?php if ($sigSrc): ?>
-                        <img src="<?= htmlspecialchars($sigSrc) ?>" alt="Signature" style="max-height: 48px; max-width: 150px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
+                        <img src="<?= htmlspecialchars($sigSrc) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 48px; max-width: 150px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                     <?php endif; ?>
                     <div style="height: 32px; border-bottom: 1px dashed #144D29; margin-bottom: 4px;"></div>
                     <strong style="color: #14221A; font-size: 12px;"><?= htmlspecialchars($tpl['signatory_name'] ?? 'Authorized Signatory') ?></strong><br>
