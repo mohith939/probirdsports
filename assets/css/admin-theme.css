@@ -1,0 +1,441 @@
+/* ==========================================================================
+   PROBIRD SPORTS — UNIFIED ADMIN PANEL THEME
+   Enforces consistent #08080A / #111115 / #E50919 across every admin page.
+   ========================================================================== */
+
+:root {
+    color-scheme: dark;
+    --admin-forest: #E50919 !important;
+    --admin-forest-dark: #B80714 !important;
+    --admin-forest-deep: #000000 !important;
+    --admin-forest-light: #FF293B !important;
+    --admin-sage: #E50919 !important;
+    --admin-sage-light: #FF5C6A !important;
+    --admin-sage-wash: rgba(229, 9, 25, 0.14) !important;
+    --admin-cream: #000000 !important;
+    --admin-cream-card: #0A0A0D !important;
+    --admin-input-bg: #141418 !important;
+    --admin-input-border: rgba(255, 255, 255, 0.12) !important;
+    --admin-input-border-focus: #E50919 !important;
+    --admin-text-dark: #FFFFFF !important;
+    --admin-text-body: #E4E4E7 !important;
+    --admin-text-muted: #A1A1AA !important;
+    --admin-border: rgba(255, 255, 255, 0.09) !important;
+    --admin-border-subtle: rgba(255, 255, 255, 0.06) !important;
+}
+
+html,
+body,
+body.admin-body,
+.admin-layout-container,
+.admin-main-stage,
+.orders-split-layout,
+.orders-page-layout {
+    background: #000000 !important;
+    background-color: #000000 !important;
+    color: #E4E4E7 !important;
+}
+
+/* Sidebar Close Button */
+.drawer-close-btn {
+    background: #18181D !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    color: #FFFFFF !important;
+    border-radius: 8px !important;
+}
+
+.drawer-close-btn:hover {
+    background: rgba(229, 9, 25, 0.18) !important;
+    border-color: #E50919 !important;
+}
+
+/* All Card, Panel, Table, Modal, Toolbar Containers */
+.admin-main-stage .dash-panel,
+.admin-main-stage .catalog-filter-card,
+.admin-main-stage .catalog-table-card,
+.admin-main-stage .catalog-pagination-bar,
+.admin-main-stage .catalog-toolbar-card,
+.admin-main-stage .catalog-bulk-bar,
+.admin-main-stage .admin-card,
+.admin-main-stage .kpi-card,
+.admin-main-stage .stat-card,
+.admin-main-stage .metric-card,
+.admin-main-stage .chart-card,
+.admin-main-stage .panel-card,
+.admin-main-stage .table-card,
+.admin-main-stage .settings-card,
+.admin-main-stage .role-card,
+.admin-main-stage .gateway-card,
+.admin-main-stage .carrier-card,
+.admin-main-stage .template-card,
+.admin-main-stage .order-card,
+.admin-main-stage .summary-card,
+.admin-main-stage .modal-content,
+.admin-main-stage .modal-header,
+.admin-main-stage .modal-body,
+.admin-main-stage .modal-footer,
+.admin-main-stage .action-dropdown-menu {
+    background: #0A0A0D !important;
+    background-color: #0A0A0D !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    color: #E4E4E7 !important;
+}
+
+/* Headings & Typography */
+.admin-main-stage h1,
+.admin-main-stage h2,
+.admin-main-stage h3,
+.admin-main-stage h4,
+.admin-main-stage .page-title,
+.admin-main-stage .catalog-title,
+.admin-main-stage .product-page-title,
+.admin-main-stage .kpi-value,
+.admin-main-stage .stat-value {
+    color: #FFFFFF !important;
+}
+
+.admin-main-stage p,
+.admin-main-stage .page-subtitle,
+.admin-main-stage .catalog-subtitle,
+.admin-main-stage .product-page-subtitle,
+.admin-main-stage .kpi-label,
+.admin-main-stage .stat-label {
+    color: #A1A1AA !important;
+}
+
+/* Tables */
+.admin-main-stage table {
+    background: #111115 !important;
+    color: #E4E4E7 !important;
+}
+
+.admin-main-stage table thead tr,
+.admin-main-stage table th {
+    background: #16161B !important;
+    color: #A1A1AA !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+.admin-main-stage table tbody tr,
+.admin-main-stage table td {
+    background: #111115 !important;
+    color: #E4E4E7 !important;
+    border-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+.admin-main-stage table tbody tr:hover td {
+    background: #17171D !important;
+}
+
+.admin-main-stage table td a {
+    color: #FFFFFF !important;
+}
+
+/* Inputs, Selects, Textareas */
+.admin-main-stage input:not([type="checkbox"]):not([type="radio"]),
+.admin-main-stage select,
+.admin-main-stage textarea,
+.admin-main-stage .price-range-inputs,
+.admin-main-stage .view-toggle-group {
+    background: #18181D !important;
+    background-color: #18181D !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #FFFFFF !important;
+}
+
+.admin-main-stage input:focus,
+.admin-main-stage select:focus,
+.admin-main-stage textarea:focus {
+    border-color: #E50919 !important;
+    box-shadow: 0 0 0 2px rgba(229, 9, 25, 0.2) !important;
+}
+
+/* Primary Buttons -> ProBird Red */
+.admin-main-stage .btn-emerald,
+.admin-main-stage .btn-emerald-brand,
+.admin-main-stage .btn-forest,
+.admin-main-stage .btn-primary,
+.admin-main-stage .view-toggle-btn.active {
+    background: #E50919 !important;
+    background-color: #E50919 !important;
+    border-color: #E50919 !important;
+    color: #FFFFFF !important;
+}
+
+.admin-main-stage .btn-emerald:hover,
+.admin-main-stage .btn-emerald-brand:hover,
+.admin-main-stage .btn-forest:hover,
+.admin-main-stage .btn-primary:hover {
+    background: #C90817 !important;
+    border-color: #C90817 !important;
+}
+
+/* Secondary / Outline Buttons */
+.admin-main-stage .btn-emerald-outline,
+.admin-main-stage .btn-secondary,
+.admin-main-stage .btn-outline,
+.admin-main-stage .action-dots-btn,
+.admin-main-stage .variant-expander {
+    background: #18181D !important;
+    background-color: #18181D !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #FFFFFF !important;
+}
+
+.admin-main-stage .btn-emerald-outline:hover,
+.admin-main-stage .btn-secondary:hover,
+.admin-main-stage .action-dots-btn:hover,
+.admin-main-stage .variant-expander:hover {
+    background: rgba(229, 9, 25, 0.14) !important;
+    border-color: #E50919 !important;
+}
+
+/* Tabs & Pills */
+.admin-main-stage .tab-btn,
+.admin-main-stage .filter-pill {
+    background: #18181D !important;
+    border-color: rgba(255, 255, 255, 0.1) !important;
+    color: #A1A1AA !important;
+}
+
+.admin-main-stage .tab-btn.active,
+.admin-main-stage .filter-pill.active {
+    background: #E50919 !important;
+    border-color: #E50919 !important;
+    color: #FFFFFF !important;
+}
+
+.admin-main-stage .category-badge-pill {
+    background: rgba(229, 9, 25, 0.14) !important;
+    border: 1px solid rgba(229, 9, 25, 0.35) !important;
+    color: #FF6B79 !important;
+}
+
+
+/* Global body.admin-body catch-all for modals, drawers, and inline light styles */
+body.admin-body [style*="background: #FFFFFF"],
+body.admin-body [style*="background:#FFFFFF"],
+body.admin-body [style*="background-color: #FFFFFF"],
+body.admin-body [style*="background-color:#FFFFFF"],
+body.admin-body [style*="background: #fff"],
+body.admin-body [style*="background:#fff"],
+body.admin-body [style*="background: white"] {
+    background: #0A0A0D !important;
+    background-color: #0A0A0D !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+body.admin-body [style*="background: #F9FAFB"],
+body.admin-body [style*="background:#F9FAFB"],
+body.admin-body [style*="background: #F3F4F6"],
+body.admin-body [style*="background:#F3F4F6"],
+body.admin-body [style*="background: #FAF9F6"],
+body.admin-body [style*="background:#FAF9F6"],
+body.admin-body [style*="background: #F8FAFC"] {
+    background: #18181D !important;
+    background-color: #18181D !important;
+    border-color: rgba(255, 255, 255, 0.08) !important;
+}
+
+body.admin-body [style*="color: #111827"],
+body.admin-body [style*="color:#111827"],
+body.admin-body [style*="color: #14221A"],
+body.admin-body [style*="color:#14221A"],
+body.admin-body [style*="color: #1F2937"],
+body.admin-body [style*="color:#1F2937"],
+body.admin-body [style*="color: #374151"],
+body.admin-body [style*="color:#374151"] {
+    color: #FFFFFF !important;
+}
+
+body.admin-body [style*="color: #6B7280"],
+body.admin-body [style*="color:#6B7280"],
+body.admin-body [style*="color: #4B5563"],
+body.admin-body [style*="color: #789080"],
+body.admin-body [style*="color: #586B5F"] {
+    color: #A1A1AA !important;
+}
+
+body.admin-body [style*="border-color: #E5E7EB"],
+body.admin-body [style*="border: 1px solid #E5E7EB"],
+body.admin-body [style*="border-bottom: 1px solid #E5E7EB"],
+body.admin-body [style*="border-top: 1px solid #E5E7EB"],
+body.admin-body [style*="border: 1px solid #F3F4F6"],
+body.admin-body [style*="border-bottom: 1px solid #F3F4F6"] {
+    border-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+body.admin-body [style*="background: #143D24"],
+body.admin-body [style*="background:#143D24"],
+body.admin-body [style*="background-color: #143D24"],
+body.admin-body [style*="background: #1E5736"],
+body.admin-body [style*="background: #0D2817"] {
+    background: #E50919 !important;
+    background-color: #E50919 !important;
+    border-color: #E50919 !important;
+    color: #FFFFFF !important;
+}
+
+/* Ensure admin navbar & search bar align cleanly */
+.dash-header {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+}
+
+.mobile-nav-toggle {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    background: #18181D !important;
+    border: 1px solid rgba(255, 255, 255, 0.14) !important;
+    color: #FFFFFF !important;
+}
+
+.mobile-nav-toggle:hover {
+    background: rgba(229, 9, 25, 0.16) !important;
+    border-color: #E50919 !important;
+}
+
+
+/* ==========================================================================
+   PROBIRD SPORTS — ORDERS, DASHBOARD, CUSTOMERS & ALL MODULE CARDS
+   ========================================================================== */
+.orders-card-left,
+.orders-card-right,
+.orders-master-column,
+.orders-detail-column,
+.order-bulk-bar,
+.orders-table-wrap,
+.customer-card,
+.customers-table-card,
+.inventory-card,
+.shipping-card,
+.payments-card,
+.inquiries-card,
+.promotions-card,
+.reviews-card,
+.roles-card,
+.templates-card,
+.newsletter-card {
+    background: #0A0A0D !important;
+    background-color: #0A0A0D !important;
+    border-color: rgba(255, 255, 255, 0.09) !important;
+    color: #E4E4E7 !important;
+}
+
+.orders-title,
+.orders-left-header h1 {
+    color: #FFFFFF !important;
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+    font-weight: 800 !important;
+}
+
+.orders-subtitle {
+    color: #A1A1AA !important;
+}
+
+/* Order Tabs Bar */
+.order-tabs-bar {
+    border-bottom-color: rgba(255, 255, 255, 0.09) !important;
+}
+
+.order-tab-btn {
+    color: #A1A1AA !important;
+}
+
+.order-tab-btn:hover {
+    color: #FFFFFF !important;
+}
+
+.order-tab-btn.active {
+    color: #FFFFFF !important;
+    border-bottom-color: #E50919 !important;
+}
+
+.order-tab-counter {
+    background: #18181D !important;
+    color: #A1A1AA !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+.order-tab-btn.active .order-tab-counter {
+    background: rgba(229, 9, 25, 0.16) !important;
+    color: #FF6B79 !important;
+    border-color: rgba(229, 9, 25, 0.4) !important;
+}
+
+/* Order Action Buttons */
+.btn-create-order-forest {
+    background: #E50919 !important;
+    background-color: #E50919 !important;
+    border-color: #E50919 !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 6px 20px rgba(229, 9, 25, 0.32) !important;
+}
+
+.btn-create-order-forest:hover {
+    background: #C90817 !important;
+    border-color: #C90817 !important;
+}
+
+.btn-action-outline,
+.btn-bulk-item,
+.orders-left-header a[href*="sync_all_ekart"] {
+    background: #18181D !important;
+    background-color: #18181D !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #FFFFFF !important;
+}
+
+.btn-action-outline:hover,
+.btn-bulk-item:hover,
+.orders-left-header a[href*="sync_all_ekart"]:hover {
+    background: rgba(229, 9, 25, 0.14) !important;
+    border-color: #E50919 !important;
+    color: #FFFFFF !important;
+}
+
+/* Order Table Rows & Pagination */
+.order-table-row:hover,
+.order-table-row:hover td {
+    background: #18181F !important;
+}
+
+.order-table-row.selected-order-row,
+.order-table-row.selected-order-row td {
+    background: rgba(229, 9, 25, 0.12) !important;
+}
+
+.pagination-btn,
+.page-btn,
+.pagination-bar a,
+.pagination-bar button,
+.catalog-pagination-bar a,
+.catalog-pagination-bar button {
+    background: #18181D !important;
+    border-color: rgba(255, 255, 255, 0.12) !important;
+    color: #E4E4E7 !important;
+}
+
+.pagination-btn.active,
+.page-btn.active,
+.pagination-bar .active,
+.catalog-pagination-bar .active {
+    background: #E50919 !important;
+    border-color: #E50919 !important;
+    color: #FFFFFF !important;
+}
+
+/* Unify typography across all admin pages */
+body.admin-body,
+body.admin-body h1,
+body.admin-body h2,
+body.admin-body h3,
+body.admin-body h4,
+.admin-main-stage .catalog-title,
+.admin-main-stage .orders-title,
+.admin-main-stage .page-title {
+    font-family: 'Inter', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif !important;
+}

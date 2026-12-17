@@ -1,0 +1,134 @@
+/* ==========================================================================
+   ProBird Sports - Shop Page Styles
+   ========================================================================== */
+
+.pbs-shop-container {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 2rem;
+}
+
+/* Shop Hero */
+.pbs-shop-hero {
+    background:
+        radial-gradient(circle at 82% 20%, rgba(229, 9, 25, 0.14), transparent 52%),
+        #0b0b0d;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    padding: 4rem 0 3.25rem;
+}
+
+.pbs-shop-hero__row {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    flex-wrap: wrap;
+}
+
+.pbs-shop-hero__badge {
+    display: inline-block;
+    padding: 0.36rem 0.9rem;
+    border-radius: 5px;
+    background-color: rgba(229, 9, 25, 0.1);
+    border: 1px solid rgba(229, 9, 25, 0.38);
+    color: #E50919;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+}
+
+.pbs-shop-hero__title {
+    font-size: clamp(2.1rem, 4.1vw, 3.25rem);
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1.06;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    color: #ffffff;
+    margin-bottom: 0.75rem;
+}
+
+.pbs-shop-hero__title span {
+    color: #E50919;
+}
+
+.pbs-shop-hero__desc {
+    font-size: 0.95rem;
+    line-height: 1.6;
+    color: #a1a1aa;
+    max-width: 560px;
+}
+
+.pbs-shop-hero__right {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.pbs-shop-cart-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.65rem 1.05rem;
+    border-radius: 999px;
+    background-color: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f4f4f5;
+    font-size: 0.78rem;
+    font-weight: 700;
+}
+
+.pbs-shop-cart-pill svg {
+    width: 16px;
+    height: 16px;
+    color: #E50919;
+}
+
+.pbs-shop-cart-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 0.4rem;
+    border-radius: 999px;
+    background-color: #E50919;
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+/* Main Catalogue Area */
+.pbs-shop-main {
+    background-color: #08080a;
+    padding: 3rem 0 5.5rem;
+}
+
+.pbs-shop-empty {
+    display: none;
+    text-align: center;
+    padding: 3.5rem 1.5rem;
+    border-radius: 12px;
+    background-color: #101013;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #a1a1aa;
+    font-size: 0.95rem;
+    margin-top: 1.5rem;
+}
+
+.pbs-shop-empty.is-visible {
+    display: block;
+}
+
+@media (max-width: 640px) {
+    .pbs-shop-container {
+        padding: 0 1.25rem;
+    }
+
+    .pbs-shop-hero {
+        padding: 3.25rem 0 2.5rem;
+    }
+}

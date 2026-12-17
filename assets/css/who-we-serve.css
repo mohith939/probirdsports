@@ -1,0 +1,564 @@
+/* ==========================================================================
+   ProBird Sports - Who We Serve (Split Interactive Showcase)
+   ========================================================================== */
+
+.pbs-serve {
+    --pbs-serve-bg: #000000;
+    --pbs-serve-red: #E50919;
+
+    position: relative;
+    background-color: var(--pbs-serve-bg);
+    color: #ffffff;
+    padding: 5.5rem 0 4.5rem;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* --------------------------------------------------------------------------
+   Dynamic Background Photography Layer
+   -------------------------------------------------------------------------- */
+.pbs-serve__stage-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+}
+
+.pbs-serve__bg-slide {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transform: scale(1.06);
+    transition: opacity 0.7s ease, transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: opacity, transform;
+}
+
+.pbs-serve__bg-slide.is-active {
+    opacity: 0.72;
+    transform: scale(1);
+}
+
+.pbs-serve__stage-scrim {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(
+            90deg,
+            #000000 0%,
+            rgba(0, 0, 0, 0.94) 36%,
+            rgba(0, 0, 0, 0.62) 62%,
+            rgba(0, 0, 0, 0.25) 100%
+        ),
+        linear-gradient(
+            180deg,
+            rgba(0, 0, 0, 0.75) 0%,
+            transparent 25%,
+            transparent 72%,
+            #000000 100%
+        );
+    pointer-events: none;
+}
+
+.pbs-serve__container {
+    position: relative;
+    z-index: 2;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 2rem;
+}
+
+/* --------------------------------------------------------------------------
+   Header
+   -------------------------------------------------------------------------- */
+.pbs-serve__header {
+    max-width: 680px;
+    margin-bottom: 2.75rem;
+}
+
+.pbs-serve__eyebrow {
+    margin-bottom: 0.9rem;
+}
+
+.pbs-serve__eyebrow-pill {
+    display: inline-block;
+    padding: 0.35rem 0.9rem;
+    border-radius: 999px;
+    border: 1px solid rgba(229, 9, 25, 0.55);
+    background-color: rgba(229, 9, 25, 0.12);
+    color: #f4f4f5;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: translateX(-16px);
+    transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pbs-serve.is-inview .pbs-serve__eyebrow-pill {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.pbs-serve__title {
+    font-size: clamp(2.1rem, 4vw, 3.25rem);
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    margin-bottom: 0.85rem;
+}
+
+.pbs-serve__title-mask {
+    display: block;
+    overflow: hidden;
+}
+
+.pbs-serve__title-line {
+    display: block;
+    color: #ffffff;
+    transform: translateY(106%);
+    opacity: 0;
+    transition:
+        transform 0.72s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--serve-line-delay, 0ms) + 140ms),
+        opacity 0.5s ease calc(var(--serve-line-delay, 0ms) + 140ms);
+}
+
+.pbs-serve.is-inview .pbs-serve__title-line {
+    transform: translateY(0);
+    opacity: 1;
+}
+
+.pbs-serve__title-line--accent {
+    color: var(--pbs-serve-red);
+}
+
+.pbs-serve__desc {
+    font-size: 0.98rem;
+    line-height: 1.6;
+    color: #b4b4bc;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.6s ease 0.35s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.35s;
+}
+
+.pbs-serve.is-inview .pbs-serve__desc {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* --------------------------------------------------------------------------
+   Split Layout: Left Interactive Tabs + Right Spotlight Panel
+   -------------------------------------------------------------------------- */
+.pbs-serve__split {
+    display: grid;
+    grid-template-columns: minmax(320px, 420px) 1fr;
+    align-items: center;
+    gap: 3.5rem;
+    margin-bottom: 3rem;
+}
+
+/* Left Selector List */
+.pbs-serve__tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.pbs-serve__tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    width: 100%;
+    padding: 0.95rem 1.15rem;
+    border-radius: 10px;
+    background-color: rgba(12, 12, 15, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #d4d4d8;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    opacity: 0;
+    transform: translateX(-20px);
+    transition:
+        opacity 0.5s ease var(--tab-delay, 0ms),
+        transform 0.5s cubic-bezier(0.22, 1, 0.36, 1) var(--tab-delay, 0ms),
+        background-color 0.25s ease,
+        border-color 0.25s ease,
+        box-shadow 0.25s ease,
+        color 0.25s ease;
+}
+
+.pbs-serve.is-inview .pbs-serve__tab {
+    opacity: 1;
+    transform: translateX(0);
+}
+
+.pbs-serve__tab:hover {
+    border-color: rgba(229, 9, 25, 0.45);
+    background-color: rgba(20, 14, 16, 0.92);
+    color: #ffffff;
+}
+
+.pbs-serve__tab.is-active {
+    background: linear-gradient(90deg, rgba(229, 9, 25, 0.2) 0%, rgba(18, 12, 14, 0.94) 100%);
+    border-color: var(--pbs-serve-red);
+    color: #ffffff;
+    box-shadow: 0 8px 28px rgba(229, 9, 25, 0.22);
+}
+
+.pbs-serve__tab-num {
+    font-size: 0.95rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.06em;
+    color: var(--pbs-serve-red);
+    flex-shrink: 0;
+}
+
+.pbs-serve__tab-divider {
+    width: 1px;
+    height: 22px;
+    background-color: rgba(255, 255, 255, 0.14);
+    flex-shrink: 0;
+}
+
+.pbs-serve__tab.is-active .pbs-serve__tab-divider {
+    background-color: rgba(229, 9, 25, 0.5);
+}
+
+.pbs-serve__tab-icon {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pbs-serve-red);
+    flex-shrink: 0;
+    transition: transform 0.25s ease;
+}
+
+.pbs-serve__tab:hover .pbs-serve__tab-icon,
+.pbs-serve__tab.is-active .pbs-serve__tab-icon {
+    transform: scale(1.1);
+}
+
+.pbs-serve__tab-icon svg,
+.pbs-serve__tab-icon img {
+    width: 20px;
+    height: 20px;
+}
+
+.pbs-serve__tab-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.3;
+    flex: 1;
+}
+
+.pbs-serve__tab-chevron {
+    width: 16px;
+    height: 16px;
+    color: #71717a;
+    flex-shrink: 0;
+    transition: transform 0.25s ease, color 0.25s ease;
+}
+
+.pbs-serve__tab:hover .pbs-serve__tab-chevron,
+.pbs-serve__tab.is-active .pbs-serve__tab-chevron {
+    color: #ffffff;
+    transform: translateX(3px);
+}
+
+/* Right Editorial Spotlight Panel */
+.pbs-serve__spotlight {
+    position: relative;
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+}
+
+.pbs-serve__panel {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    max-width: 480px;
+    opacity: 0;
+    transform: translateY(16px);
+    pointer-events: none;
+    transition: opacity 0.45s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pbs-serve__panel.is-active {
+    position: relative;
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+}
+
+.pbs-serve__panel-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 0.75rem;
+}
+
+.pbs-serve__panel-num {
+    color: var(--pbs-serve-red);
+}
+
+.pbs-serve__panel-slash {
+    color: #71717a;
+}
+
+.pbs-serve__panel-cat {
+    color: #e4e4e7;
+}
+
+.pbs-serve__panel-heading {
+    font-size: clamp(1.85rem, 3.2vw, 2.65rem);
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    color: #ffffff;
+    margin-bottom: 1rem;
+}
+
+.pbs-serve__panel-dash {
+    display: block;
+    width: 44px;
+    height: 3px;
+    background-color: var(--pbs-serve-red);
+    margin-bottom: 1.15rem;
+}
+
+.pbs-serve__panel-desc {
+    font-size: 0.98rem;
+    line-height: 1.6;
+    color: #d4d4d8;
+    margin-bottom: 1.75rem;
+}
+
+.pbs-serve__panel-cta {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65rem;
+    padding: 0.9rem 1.75rem;
+    border-radius: 8px;
+    background-color: var(--pbs-serve-red);
+    color: #ffffff;
+    font-size: 0.78rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    box-shadow: 0 8px 28px rgba(229, 9, 25, 0.42);
+    transition: background-color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.pbs-serve__panel-cta:hover {
+    background-color: #c90817;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 34px rgba(229, 9, 25, 0.56);
+}
+
+.pbs-serve__panel-cta svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.22s ease;
+}
+
+.pbs-serve__panel-cta:hover svg {
+    transform: translateX(4px);
+}
+
+/* --------------------------------------------------------------------------
+   Bottom Bulk Order CTA
+   -------------------------------------------------------------------------- */
+.pbs-serve__bulk-cta {
+    padding: 1.65rem 2rem;
+    border-radius: 12px;
+    background: linear-gradient(90deg, rgba(229, 9, 25, 0.14) 0%, rgba(12, 12, 15, 0.94) 55%);
+    border: 1px solid rgba(229, 9, 25, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2rem;
+    flex-wrap: wrap;
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.6s ease 0.4s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.4s;
+}
+
+.pbs-serve.is-inview .pbs-serve__bulk-cta {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pbs-serve__bulk-eyebrow {
+    display: block;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--pbs-serve-red);
+    margin-bottom: 0.35rem;
+}
+
+.pbs-serve__bulk-title {
+    font-size: clamp(1.2rem, 2.2vw, 1.65rem);
+    font-weight: 800;
+    font-style: italic;
+    text-transform: uppercase;
+    color: #ffffff;
+    margin-bottom: 0.35rem;
+}
+
+.pbs-serve__bulk-title span {
+    color: var(--pbs-serve-red);
+}
+
+.pbs-serve__bulk-desc {
+    font-size: 0.88rem;
+    color: #b4b4bc;
+    line-height: 1.5;
+    max-width: 580px;
+}
+
+.pbs-serve__bulk-btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 0.95rem 1.75rem;
+    border-radius: 8px;
+    background-color: var(--pbs-serve-red);
+    color: #ffffff;
+    font-size: 0.8rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    flex-shrink: 0;
+    box-shadow: 0 8px 26px rgba(229, 9, 25, 0.38);
+    transition: background-color 0.2s ease, transform 0.16s ease, box-shadow 0.2s ease;
+}
+
+.pbs-serve__bulk-btn::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 55%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    transform: skewX(-20deg);
+    transition: left 0.5s ease;
+    pointer-events: none;
+}
+
+.pbs-serve__bulk-btn:hover::after {
+    left: 155%;
+}
+
+.pbs-serve__bulk-btn:hover {
+    background-color: #c90817;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 32px rgba(229, 9, 25, 0.52);
+}
+
+.pbs-serve__bulk-btn-icon,
+.pbs-serve__bulk-btn-arrow {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.pbs-serve__bulk-btn-arrow {
+    transition: transform 0.22s ease;
+}
+
+.pbs-serve__bulk-btn:hover .pbs-serve__bulk-btn-arrow {
+    transform: translateX(4px);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Behaviour
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+    .pbs-serve__split {
+        grid-template-columns: 1fr;
+        gap: 2.25rem;
+    }
+
+    .pbs-serve__spotlight {
+        min-height: 220px;
+        padding: 1.5rem;
+        border-radius: 12px;
+        background-color: rgba(10, 10, 12, 0.85);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+}
+
+@media (max-width: 768px) {
+    .pbs-serve {
+        padding: 4rem 0 3.5rem;
+    }
+
+    .pbs-serve__container {
+        padding: 0 1.25rem;
+    }
+
+    .pbs-serve__bulk-cta {
+        flex-direction: column;
+        align-items: stretch;
+        padding: 1.4rem;
+    }
+
+    .pbs-serve__bulk-btn {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pbs-serve__bg-slide,
+    .pbs-serve__eyebrow-pill,
+    .pbs-serve__title-line,
+    .pbs-serve__desc,
+    .pbs-serve__tab,
+    .pbs-serve__panel,
+    .pbs-serve__bulk-cta,
+    .pbs-serve__bulk-btn::after {
+        transition: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+    }
+
+    .pbs-serve__bg-slide:not(.is-active),
+    .pbs-serve__panel:not(.is-active) {
+        opacity: 0 !important;
+    }
+}

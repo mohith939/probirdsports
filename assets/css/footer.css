@@ -1,0 +1,485 @@
+/* ==========================================================================
+   ProBird Sports - Footer Styles
+   ========================================================================== */
+
+.pbs-footer {
+    --pbs-footer-bg: #000000;
+    --pbs-footer-red: #E50919;
+
+    position: relative;
+    background-color: var(--pbs-footer-bg);
+    background-image: url('../../footerbg.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    color: #ffffff;
+    padding: 4.5rem 0 2rem;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pbs-footer::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0.72) 0%,
+        rgba(0, 0, 0, 0.48) 50%,
+        rgba(0, 0, 0, 0.82) 100%
+    );
+    z-index: 1;
+    pointer-events: none;
+}
+
+.pbs-footer__container {
+    position: relative;
+    z-index: 2;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 2rem;
+}
+
+/* Main 5-Column Grid */
+.pbs-footer__grid {
+    display: grid;
+    grid-template-columns: 1.35fr 0.75fr 0.85fr 1.1fr 1.15fr;
+    gap: 2.25rem;
+    align-items: start;
+    padding-bottom: 3rem;
+}
+
+/* Brand Column */
+.pbs-footer__brand {
+    padding-right: 1.5rem;
+    border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.pbs-footer__logo-link {
+    display: inline-block;
+    margin-bottom: 1rem;
+}
+
+.pbs-footer__logo {
+    height: 50px;
+    width: auto;
+    display: block;
+    object-fit: contain;
+}
+
+.pbs-footer__desc {
+    font-size: 0.84rem;
+    line-height: 1.6;
+    color: #c4c4cc;
+    margin-bottom: 1.5rem;
+}
+
+.pbs-footer__trust {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.pbs-footer__trust-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.45rem;
+    padding: 0 0.35rem;
+    position: relative;
+}
+
+.pbs-footer__trust-item:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    right: -0.375rem;
+    top: 15%;
+    height: 70%;
+    width: 1px;
+    background-color: rgba(255, 255, 255, 0.12);
+}
+
+.pbs-footer__trust-item svg {
+    width: 20px;
+    height: 20px;
+    color: var(--pbs-footer-red);
+}
+
+.pbs-footer__trust-item span {
+    font-size: 0.7rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: #d4d4d8;
+}
+
+/* Column Headings */
+.pbs-footer__heading {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 0.55rem;
+}
+
+.pbs-footer__underline {
+    display: block;
+    width: 28px;
+    height: 2px;
+    background-color: var(--pbs-footer-red);
+    margin-bottom: 1.15rem;
+}
+
+/* Link Lists */
+.pbs-footer__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+}
+
+.pbs-footer__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.84rem;
+    color: #d4d4d8;
+    text-decoration: none;
+    transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.pbs-footer__link:hover {
+    color: #ffffff;
+    transform: translateX(3px);
+}
+
+.pbs-footer__link svg {
+    width: 15px;
+    height: 15px;
+    color: #a1a1aa;
+    flex-shrink: 0;
+    transition: color 0.2s ease;
+}
+
+.pbs-footer__link:hover svg {
+    color: var(--pbs-footer-red);
+}
+
+/* Contact List */
+.pbs-footer__contact-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.pbs-footer__contact-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.65rem;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: #d4d4d8;
+}
+
+.pbs-footer__contact-item a {
+    color: #d4d4d8;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.pbs-footer__contact-item a:hover {
+    color: #ffffff;
+}
+
+.pbs-footer__contact-item svg {
+    width: 16px;
+    height: 16px;
+    color: #a1a1aa;
+    flex-shrink: 0;
+    margin-top: 2px;
+}
+
+/* Right Quote Card */
+.pbs-footer__quote-card {
+    padding: 1.5rem 1.35rem;
+    border-radius: 12px;
+    background: linear-gradient(180deg, rgba(18, 6, 8, 0.9) 0%, rgba(10, 6, 8, 0.94) 100%);
+    border: 1px solid rgba(229, 9, 25, 0.45);
+    text-align: center;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.pbs-footer__quote-title {
+    font-size: 0.98rem;
+    font-weight: 700;
+    line-height: 1.35;
+    color: #ffffff;
+    margin-bottom: 1.15rem;
+}
+
+.pbs-footer__quote-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    width: 100%;
+    padding: 0.78rem 1.1rem;
+    border-radius: 8px;
+    background-color: var(--pbs-footer-red);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    text-decoration: none;
+    box-shadow: 0 6px 22px rgba(229, 9, 25, 0.4);
+    transition: background-color 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+}
+
+.pbs-footer__quote-btn:hover {
+    background-color: #c90817;
+    transform: translateY(-1px);
+    box-shadow: 0 8px 28px rgba(229, 9, 25, 0.55);
+}
+
+.pbs-footer__quote-btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+/* Bottom Bar */
+.pbs-footer__bottom {
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding-top: 1.65rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.pbs-footer__copy {
+    font-size: 0.8rem;
+    color: #a1a1aa;
+}
+
+/* Center "Designed & Developed by Finstics" Pill */
+@property --pbs-credit-angle {
+    syntax: '<angle>';
+    initial-value: 0deg;
+    inherits: false;
+}
+
+@keyframes pbsCreditOrbit {
+    to {
+        --pbs-credit-angle: 360deg;
+    }
+}
+
+@keyframes pbsCreditLinePulse {
+    0%, 100% {
+        opacity: 0.45;
+        transform: scaleX(0.85);
+    }
+    50% {
+        opacity: 1;
+        transform: scaleX(1.15);
+    }
+}
+
+@keyframes pbsCreditSheen {
+    0%, 72% {
+        transform: translateX(-140%) skewX(-22deg);
+    }
+    100% {
+        transform: translateX(260%) skewX(-22deg);
+    }
+}
+
+.pbs-footer__credit-wrap {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+}
+
+.pbs-footer__credit-line {
+    width: 34px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--pbs-footer-red));
+    transform-origin: right center;
+    animation: pbsCreditLinePulse 3.2s ease-in-out infinite;
+}
+
+.pbs-footer__credit-line--right {
+    background: linear-gradient(90deg, var(--pbs-footer-red), transparent);
+    transform-origin: left center;
+}
+
+.pbs-footer__credit {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.65rem 1.45rem;
+    border-radius: 999px;
+    background:
+        linear-gradient(135deg, rgba(16, 16, 22, 0.96), rgba(9, 9, 13, 0.96)) padding-box,
+        conic-gradient(
+            from var(--pbs-credit-angle),
+            rgba(255, 255, 255, 0.12) 0deg,
+            rgba(229, 9, 25, 0.85) 60deg,
+            rgba(255, 255, 255, 0.55) 95deg,
+            rgba(255, 255, 255, 0.1) 140deg,
+            rgba(255, 255, 255, 0.12) 360deg
+        ) border-box;
+    border: 1.5px solid transparent;
+    box-shadow:
+        0 8px 28px rgba(0, 0, 0, 0.55),
+        0 0 22px rgba(229, 9, 25, 0.12);
+    overflow: hidden;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+    animation: pbsCreditOrbit 5.5s linear infinite;
+}
+
+.pbs-footer__credit::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 45%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.08), transparent);
+    pointer-events: none;
+    animation: pbsCreditSheen 5.5s ease-in-out infinite;
+}
+
+.pbs-footer__credit:hover {
+    transform: translateY(-2px);
+    box-shadow:
+        0 14px 34px rgba(0, 0, 0, 0.65),
+        0 0 30px rgba(229, 9, 25, 0.28);
+}
+
+.pbs-footer__credit-text {
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: #e4e4e7;
+    white-space: nowrap;
+}
+
+.pbs-footer__credit-sep {
+    width: 1px;
+    height: 24px;
+    background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+}
+
+.pbs-footer__finstics-badge {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #ffffff;
+    padding: 0.4rem 0.95rem;
+    border-radius: 8px;
+    box-shadow: 0 2px 10px rgba(255, 255, 255, 0.12);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.28s ease;
+}
+
+.pbs-footer__credit:hover .pbs-footer__finstics-badge {
+    transform: scale(1.04);
+    box-shadow: 0 4px 16px rgba(255, 255, 255, 0.22);
+}
+
+.pbs-footer__finstics-logo {
+    height: 32px;
+    width: auto;
+    display: block;
+    object-fit: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pbs-footer__credit,
+    .pbs-footer__credit::after,
+    .pbs-footer__credit-line {
+        animation: none !important;
+    }
+}
+
+/* Legal Links */
+.pbs-footer__legal {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.85rem;
+    font-size: 0.8rem;
+}
+
+.pbs-footer__legal a {
+    color: #a1a1aa;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.pbs-footer__legal a:hover {
+    color: #ffffff;
+}
+
+.pbs-footer__legal-sep {
+    color: rgba(255, 255, 255, 0.22);
+}
+
+/* Responsive */
+@media (max-width: 1120px) {
+    .pbs-footer__grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .pbs-footer__brand {
+        grid-column: span 3;
+        padding-right: 0;
+        padding-bottom: 1.75rem;
+        border-right: none;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .pbs-footer__quote-card {
+        grid-column: span 3;
+    }
+}
+
+@media (max-width: 720px) {
+    .pbs-footer {
+        padding: 3.5rem 0 2rem;
+    }
+
+    .pbs-footer__container {
+        padding: 0 1.25rem;
+    }
+
+    .pbs-footer__grid {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+    }
+
+    .pbs-footer__brand,
+    .pbs-footer__quote-card {
+        grid-column: span 1;
+    }
+
+    .pbs-footer__bottom {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .pbs-footer__credit-line {
+        display: none;
+    }
+
+    .pbs-footer__legal {
+        justify-content: center;
+    }
+}

@@ -1,0 +1,313 @@
+/* ==========================================================================
+   ProBird Sports - Minimalist Editorial Contact Page
+   ========================================================================== */
+
+.pbs-contact-minimal {
+    position: relative;
+    background-color: #08080a;
+    padding: clamp(4rem, 7vw, 6.5rem) 0 clamp(4.5rem, 8vw, 7rem);
+    min-height: calc(100vh - 80px);
+}
+
+.pbs-contact-minimal::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(920px, 90vw);
+    height: 360px;
+    background: radial-gradient(ellipse at top, rgba(229, 9, 25, 0.09), transparent 70%);
+    pointer-events: none;
+}
+
+.pbs-contact-container {
+    position: relative;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 clamp(1.25rem, 3vw, 2.5rem);
+}
+
+.pbs-contact-layout {
+    display: grid;
+    grid-template-columns: 0.92fr 1.08fr;
+    gap: clamp(3rem, 6vw, 6rem);
+    align-items: start;
+}
+
+/* Left Column: Editorial Info */
+.pbs-contact-aside {
+    position: sticky;
+    top: 6.5rem;
+}
+
+.pbs-contact-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #a1a1aa;
+    margin-bottom: 1.5rem;
+}
+
+.pbs-contact-status__dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background-color: #22c55e;
+    box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.16);
+}
+
+.pbs-contact-headline {
+    font-size: clamp(2.6rem, 5.2vw, 4.25rem);
+    font-weight: 800;
+    line-height: 0.98;
+    letter-spacing: -0.035em;
+    color: #ffffff;
+    margin-bottom: 1.35rem;
+}
+
+.pbs-contact-headline span {
+    color: #E50919;
+}
+
+.pbs-contact-lead {
+    font-size: 1rem;
+    line-height: 1.65;
+    color: #a1a1aa;
+    max-width: 400px;
+    margin-bottom: 2.75rem;
+}
+
+/* Hairline Directory */
+.pbs-contact-directory {
+    border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.pbs-dir-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1.5rem;
+    padding: 1.05rem 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.pbs-dir-label {
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #71717a;
+    flex-shrink: 0;
+}
+
+.pbs-dir-value {
+    font-size: 0.92rem;
+    font-weight: 500;
+    color: #f4f4f5;
+    text-align: right;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+a.pbs-dir-value:hover {
+    color: #E50919;
+}
+
+.pbs-dir-value--accent {
+    color: #ffffff;
+    font-weight: 600;
+}
+
+.pbs-dir-value--accent span {
+    color: #E50919;
+    margin-left: 0.25rem;
+    transition: transform 0.2s ease;
+    display: inline-block;
+}
+
+a.pbs-dir-value--accent:hover span {
+    transform: translateX(3px);
+}
+
+/* Right Column: Minimalist Form */
+.pbs-contact-form-panel {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+    padding: clamp(1.75rem, 3.5vw, 2.75rem);
+}
+
+.pbs-form-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.75rem;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pbs-form-header__title {
+    font-size: 1.05rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+}
+
+.pbs-form-header__note {
+    font-size: 0.75rem;
+    color: #71717a;
+}
+
+.pbs-enquiry-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.4rem 1.25rem;
+}
+
+.pbs-form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+}
+
+.pbs-form-group--full {
+    grid-column: 1 / -1;
+}
+
+.pbs-form-label {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: #71717a;
+}
+
+.pbs-form-input,
+.pbs-form-select,
+.pbs-form-textarea {
+    width: 100%;
+    padding: 0.78rem 0.2rem;
+    border-radius: 0;
+    background-color: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.92rem;
+    outline: none;
+    transition: border-color 0.22s ease;
+}
+
+.pbs-form-select {
+    cursor: pointer;
+}
+
+.pbs-form-select option {
+    background-color: #111114;
+    color: #ffffff;
+}
+
+.pbs-form-input::placeholder,
+.pbs-form-textarea::placeholder {
+    color: #52525b;
+}
+
+.pbs-form-input:focus,
+.pbs-form-select:focus,
+.pbs-form-textarea:focus {
+    border-bottom-color: #E50919;
+}
+
+.pbs-form-textarea {
+    min-height: 92px;
+    resize: vertical;
+    line-height: 1.55;
+}
+
+.pbs-enquiry-actions {
+    grid-column: 1 / -1;
+    margin-top: 0.75rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.pbs-btn-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 0.95rem 1.85rem;
+    border: none;
+    border-radius: 999px;
+    background-color: #E50919;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease;
+}
+
+.pbs-btn-submit:hover {
+    background-color: #c90817;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 28px rgba(229, 9, 25, 0.35);
+}
+
+.pbs-btn-submit svg {
+    width: 15px;
+    height: 15px;
+    transition: transform 0.2s ease;
+}
+
+.pbs-btn-submit:hover svg {
+    transform: translateX(3px);
+}
+
+.pbs-form-footnote {
+    font-size: 0.75rem;
+    color: #71717a;
+}
+
+.pbs-enquiry-status {
+    grid-column: 1 / -1;
+    display: none;
+    font-size: 0.82rem;
+    font-weight: 600;
+    margin-top: 0.25rem;
+}
+
+.pbs-enquiry-status.is-visible {
+    display: block;
+}
+
+@media (max-width: 960px) {
+    .pbs-contact-layout {
+        grid-template-columns: 1fr;
+        gap: 2.75rem;
+    }
+
+    .pbs-contact-aside {
+        position: static;
+    }
+}
+
+@media (max-width: 600px) {
+    .pbs-enquiry-form {
+        grid-template-columns: 1fr;
+    }
+
+    .pbs-btn-submit {
+        width: 100%;
+    }
+}

@@ -1,0 +1,313 @@
+/* ==========================================================================
+   ProBird Sports - Closing CTA Banner ("Let's Build Your Next Win.")
+   ========================================================================== */
+
+.pbs-cta-banner {
+    --pbs-cta-bg: #000000;
+    --pbs-cta-red: #E50919;
+
+    position: relative;
+    min-height: 540px;
+    display: flex;
+    align-items: center;
+    background-color: var(--pbs-cta-bg);
+    background-image: url('../../section5bg.png');
+    background-size: cover;
+    background-position: right center;
+    background-repeat: no-repeat;
+    padding: 5.5rem 0;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pbs-cta-banner::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(0, 0, 0, 0.96) 0%,
+            rgba(0, 0, 0, 0.86) 42%,
+            rgba(0, 0, 0, 0.45) 75%,
+            rgba(0, 0, 0, 0.25) 100%
+        ),
+        linear-gradient(
+            180deg,
+            rgba(0, 0, 0, 0.5) 0%,
+            transparent 25%,
+            transparent 78%,
+            #000000 100%
+        );
+    z-index: 1;
+    pointer-events: none;
+}
+
+.pbs-cta-banner__container {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 2rem;
+}
+
+.pbs-cta-banner__content {
+    max-width: 580px;
+}
+
+/* Eyebrow */
+.pbs-cta-banner__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.15rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--pbs-cta-red);
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pbs-cta-banner.is-inview .pbs-cta-banner__eyebrow {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pbs-cta-banner__eyebrow-line {
+    display: inline-block;
+    width: 28px;
+    height: 2px;
+    background-color: var(--pbs-cta-red);
+    flex-shrink: 0;
+}
+
+/* Main Heading */
+.pbs-cta-banner__title {
+    font-size: clamp(2.45rem, 4.7vw, 3.85rem);
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1.03;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    color: #ffffff;
+    margin-bottom: 1.25rem;
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.65s ease 0.1s, transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+}
+
+.pbs-cta-banner.is-inview .pbs-cta-banner__title {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pbs-cta-banner__title-accent {
+    display: block;
+    color: var(--pbs-cta-red);
+}
+
+/* Short Red Dash */
+.pbs-cta-banner__dash {
+    display: block;
+    width: 36px;
+    height: 3px;
+    background-color: var(--pbs-cta-red);
+    margin-bottom: 1.25rem;
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.22s;
+}
+
+.pbs-cta-banner.is-inview .pbs-cta-banner__dash {
+    transform: scaleX(1);
+}
+
+/* Subtitle */
+.pbs-cta-banner__subtitle {
+    font-size: 1rem;
+    line-height: 1.6;
+    color: #d4d4d8;
+    max-width: 440px;
+    margin-bottom: 2rem;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.6s ease 0.28s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.28s;
+}
+
+.pbs-cta-banner.is-inview .pbs-cta-banner__subtitle {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+/* Action Buttons */
+.pbs-cta-banner__actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-bottom: 2.25rem;
+    opacity: 0;
+    transform: translateY(14px);
+    transition: opacity 0.6s ease 0.38s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.38s;
+}
+
+.pbs-cta-banner.is-inview .pbs-cta-banner__actions {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pbs-cta-banner__btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 0.92rem 1.65rem;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 800;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background-color 0.22s ease, border-color 0.22s ease, transform 0.16s ease, box-shadow 0.22s ease;
+}
+
+.pbs-cta-banner__btn--primary {
+    background-color: var(--pbs-cta-red);
+    color: #ffffff;
+    border: 1px solid transparent;
+    box-shadow: 0 8px 28px rgba(229, 9, 25, 0.42);
+}
+
+.pbs-cta-banner__btn--primary::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 55%;
+    height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    transform: skewX(-20deg);
+    transition: left 0.52s ease;
+    pointer-events: none;
+}
+
+.pbs-cta-banner__btn--primary:hover::after {
+    left: 155%;
+}
+
+.pbs-cta-banner__btn--primary:hover {
+    background-color: #c90817;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 34px rgba(229, 9, 25, 0.56);
+}
+
+.pbs-cta-banner__btn--secondary {
+    background-color: rgba(12, 12, 15, 0.78);
+    color: #ffffff;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+}
+
+.pbs-cta-banner__btn--secondary:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.5);
+    transform: translateY(-2px);
+}
+
+.pbs-cta-banner__btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pbs-cta-banner__btn:hover svg {
+    transform: translateX(4px);
+}
+
+/* Bottom Trust Strip */
+.pbs-cta-banner__trust {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1.25rem;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.6s ease 0.48s, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.48s;
+}
+
+.pbs-cta-banner.is-inview .pbs-cta-banner__trust {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pbs-cta-banner__trust-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: #d4d4d8;
+}
+
+.pbs-cta-banner__trust-item svg {
+    width: 17px;
+    height: 17px;
+    color: var(--pbs-cta-red);
+    flex-shrink: 0;
+}
+
+.pbs-cta-banner__trust-sep {
+    width: 1px;
+    height: 16px;
+    background-color: rgba(255, 255, 255, 0.16);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .pbs-cta-banner {
+        min-height: 460px;
+        padding: 4rem 0;
+        background-position: 70% center;
+    }
+
+    .pbs-cta-banner__container {
+        padding: 0 1.25rem;
+    }
+
+    .pbs-cta-banner__trust-sep {
+        display: none;
+    }
+}
+
+@media (max-width: 520px) {
+    .pbs-cta-banner__actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .pbs-cta-banner__btn {
+        width: 100%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pbs-cta-banner__eyebrow,
+    .pbs-cta-banner__title,
+    .pbs-cta-banner__dash,
+    .pbs-cta-banner__subtitle,
+    .pbs-cta-banner__actions,
+    .pbs-cta-banner__trust,
+    .pbs-cta-banner__btn,
+    .pbs-cta-banner__btn::after,
+    .pbs-cta-banner__btn svg {
+        transition: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+    }
+}

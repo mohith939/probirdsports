@@ -1,0 +1,1139 @@
+<?php
+declare(strict_types=1);
+
+namespace Nutronyx\Services;
+
+use Nutronyx\Context;
+
+/**
+ * EmailNotificationService
+ * 
+ * Centralized notification service that dispatches real-time, beautifully branded
+ * HTML and plaintext email alerts to hello@probirdsports.com whenever customers interact
+ * with the ProBird Sports storefront (orders, payments, reviews, inquiries, partner proposals, leads).
+ */
+class EmailNotificationService
+{
+    /**
+     * Primary operational inbox for all ProBird Sports alerts
+     */
+    public const NOTIFICATION_EMAIL = 'hello@probirdsports.com';
+
+    /**
+     * System sender email address
+     */
+    public const FROM_EMAIL = 'hello@probirdsports.com';
+
+    /**
+     * Dispatch an RFC-compliant multipart/alternative email
+     */
+    public static function sendEmail(
+        string $subject,
+        string $htmlBody,
+        string $plainTextBody,
+        ?string $replyTo = null,
+        ?string $recipient = null
+    ): bool {
+        $to = (!empty($recipient) && filter_var(trim($recipient), FILTER_VALIDATE_EMAIL))
+            ? trim($recipient)
+            : self::NOTIFICATION_EMAIL;
+        $boundary = '==ProBird_Part_' . md5((string)time()) . '_' . bin2hex(random_bytes(4));
+
+        $fromName = 'ProBird Sports';
+        $fromEmail = self::FROM_EMAIL;
+        $replyTo = !empty($replyTo) ? trim($replyTo) : self::FROM_EMAIL;
+
+        // Encode non-ASCII subjects per RFC 2047 so MTAs never reject UTF-8/emoji subjects
+        $encodedSubject = preg_match('/[^\x20-\x7E]/', $subject)
+            ? '=?UTF-8?B?' . base64_encode($subject) . '?='
+            : $subject;
+
+        $eol = PHP_EOL;
+        $headers = [
+            "From: {$fromName} <{$fromEmail}>",
+            "Reply-To: {$replyTo}",
+            "Return-Path: <{$fromEmail}>",
+            "MIME-Version: 1.0",
+            "Content-Type: multipart/alternative; boundary=\"{$boundary}\"",
+            "X-Mailer: ProBird Sports Engine/2.0",
+            "X-ProBird-Alert: Storefront Customer Activity"
+        ];
+
+        $body = "--{$boundary}{$eol}";
+        $body .= "Content-Type: text/plain; charset=UTF-8{$eol}";
+        $body .= "Content-Transfer-Encoding: 8bit{$eol}{$eol}";
+        $body .= $plainTextBody . "{$eol}{$eol}";
+
+        $body .= "--{$boundary}{$eol}";
+        $body .= "Content-Type: text/html; charset=UTF-8{$eol}";
+        $body .= "Content-Transfer-Encoding: 8bit{$eol}{$eol}";
+        $body .= $htmlBody . "{$eol}{$eol}";
+
+        $body .= "--{$boundary}--";
+
+        // 1. Direct Authenticated SMTP if configured in .env (SMTP_HOST, SMTP_USER, SMTP_PASS)
+        $smtpHost = trim((string)($_ENV['SMTP_HOST'] ?? getenv('SMTP_HOST') ?: ''));
+        $smtpUser = trim((string)($_ENV['SMTP_USER'] ?? getenv('SMTP_USER') ?: ''));
+        $smtpPass = trim((string)($_ENV['SMTP_PASS'] ?? getenv('SMTP_PASS') ?: ''));
+        if ($smtpHost !== '' && $smtpUser !== '' && $smtpPass !== '') {
+            $smtpPort = (int)($_ENV['SMTP_PORT'] ?? getenv('SMTP_PORT') ?: 465);
+            if (self::sendViaSmtp($smtpHost, $smtpPort, $smtpUser, $smtpPass, $fromEmail, $to, $encodedSubject, $headers, $body)) {
+                return true;
+            }
+        }
+
+        // 2. Fallback to PHP mail() with explicit -f envelope sender for SPF/DMARC compliance
+        $headerStr = implode($eol, $headers);
+        $sent = @mail($to, $encodedSubject, $body, $headerStr, '-f' . $fromEmail);
+        if (!$sent) {
+            // Retry without -f in case safe_mode / restricted sendmail disallows -f
+            $sent = @mail($to, $encodedSubject, $body, $headerStr);
+        }
+        if (!$sent) {
+            $lastErr = error_get_last();
+            error_log('[EmailNotificationService] mail() failed for ' . $to . ' (' . $subject . '): ' . ($lastErr['message'] ?? 'unknown error'));
+        }
+        return (bool)$sent;
+    }
+
+    /**
+     * Minimal zero-dependency SMTP client (supports SSL port 465 and STARTTLS port 587).
+     */
+    private static function sendViaSmtp(
+        string $host,
+        int $port,
+        string $user,
+        string $pass,
+        string $from,
+        string $to,
+        string $encodedSubject,
+        array $headers,
+        string $body
+    ): bool {
+        $scheme = ($port === 465) ? 'ssl://' : 'tcp://';
+        $fp = @stream_socket_client($scheme . $host . ':' . $port, $errno, $errstr, 10);
+        if (!$fp) {
+            error_log("[EmailNotificationService] SMTP connect failed ({$host}:{$port}): {$errstr}");
+            return false;
+        }
+        stream_set_timeout($fp, 10);
+
+        $read = static function () use ($fp): string {
+            $data = '';
+            while ($line = fgets($fp, 515)) {
+                $data .= $line;
+                if (isset($line[3]) && $line[3] === ' ') break;
+            }
+            return $data;
+        };
+        $cmd = static function (string $c, int $expect) use ($fp, $read): bool {
+            fwrite($fp, $c . "\r\n");
+            $resp = $read();
+            return (int)substr($resp, 0, 3) === $expect;
+        };
+
+        $greet = $read();
+        if ((int)substr($greet, 0, 3) !== 220) {
+            fclose($fp);
+            return false;
+        }
+        $ehloHost = $_SERVER['HTTP_HOST'] ?? 'probirdsports.com';
+        if (!$cmd("EHLO {$ehloHost}", 250)) {
+            fclose($fp);
+            return false;
+        }
+        if ($port === 587) {
+            if (!$cmd('STARTTLS', 220) || !@stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
+                fclose($fp);
+                return false;
+            }
+            if (!$cmd("EHLO {$ehloHost}", 250)) {
+                fclose($fp);
+                return false;
+            }
+        }
+        if (!$cmd('AUTH LOGIN', 334) || !$cmd(base64_encode($user), 334) || !$cmd(base64_encode($pass), 235)) {
+            error_log('[EmailNotificationService] SMTP AUTH failed for ' . $user);
+            fclose($fp);
+            return false;
+        }
+        if (!$cmd("MAIL FROM:<{$from}>", 250) || !$cmd("RCPT TO:<{$to}>", 250) || !$cmd('DATA', 354)) {
+            fclose($fp);
+            return false;
+        }
+
+        $msgHeaders = array_merge(["To: <{$to}>", "Subject: {$encodedSubject}"], $headers);
+        $rawMsg = implode("\r\n", $msgHeaders) . "\r\n\r\n" . str_replace(["\r\n", "\n."], ["\n", "\n.."], $body);
+        $rawMsg = str_replace("\n", "\r\n", $rawMsg);
+        fwrite($fp, $rawMsg . "\r\n.\r\n");
+        $dataResp = $read();
+        $cmd('QUIT', 221);
+        fclose($fp);
+
+        $ok = (int)substr($dataResp, 0, 3) === 250;
+        if (!$ok) {
+            error_log('[EmailNotificationService] SMTP DATA rejected: ' . trim($dataResp));
+        }
+        return $ok;
+    }
+
+    /**
+     * Build standard email HTML container with elevated ProBird Sports botanical luxury styling
+     */
+    private static function wrapHtml(string $badgeText, string $badgeType, string $headline, string $contentHtml): string
+    {
+        $badgeBg = '#E8F5E9';
+        $badgeColor = '#166534';
+        $badgeBorder = '#C8E6C9';
+        $badgeDot = '#2E7D32';
+
+        if ($badgeType === 'gold') {
+            $badgeBg = '#FEF3C7';
+            $badgeColor = '#92400E';
+            $badgeBorder = '#FDE68A';
+            $badgeDot = '#D97706';
+        } elseif ($badgeType === 'purple') {
+            $badgeBg = '#F3E8FF';
+            $badgeColor = '#6B21A8';
+            $badgeBorder = '#E9D5FF';
+            $badgeDot = '#7E22CE';
+        } elseif ($badgeType === 'amber') {
+            $badgeBg = '#FFFBEB';
+            $badgeColor = '#B45309';
+            $badgeBorder = '#FDE68A';
+            $badgeDot = '#F59E0B';
+        } elseif ($badgeType === 'blue') {
+            $badgeBg = '#E0F2FE';
+            $badgeColor = '#0369A1';
+            $badgeBorder = '#BAE6FD';
+            $badgeDot = '#0284C7';
+        }
+
+        $dateFormatted = date('d M Y, h:i A T');
+
+        return <<<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ProBird Sports Storefront Alert</title>
+</head>
+<body style="margin: 0; padding: 32px 12px; background-color: #F6F4EE; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1F2937; -webkit-font-smoothing: antialiased;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F6F4EE; margin: 0; padding: 0;">
+    <tr>
+        <td align="center" valign="top">
+            <!-- Main Email Card -->
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 600px; background-color: #FFFFFF; border-radius: 16px; border: 1px solid #E6E1D6; box-shadow: 0 10px 30px rgba(15, 45, 26, 0.08); overflow: hidden; margin: 0 auto;">
+                
+                <!-- Top Brand Header -->
+                <tr>
+                    <td style="background: linear-gradient(135deg, #08080A 0%, #E50919 55%, #1A0508 100%); border-top: 4px solid #E50919; padding: 32px 36px 26px; text-align: left;">
+                        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td>
+                                    <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.18em; color: #E50919; margin-bottom: 5px;">
+                                        PROBIRD SPORTS &bull; REAL-TIME ALERT
+                                    </div>
+                                    <div style="font-family: Georgia, 'Playfair Display', serif; font-size: 26px; font-weight: 700; letter-spacing: 0.12em; color: #FFFFFF; text-transform: uppercase; line-height: 1.1;">
+                                        PROBIRD SPORTS
+                                    </div>
+                                    <div style="font-size: 12.5px; color: #CBE3D5; letter-spacing: 0.03em; margin-top: 4px;">
+                                        Nature, thoughtfully.
+                                    </div>
+                                </td>
+                            </tr>
+                            <tr>
+                                <td style="padding-top: 16px;">
+                                    <div style="display: inline-block; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); padding: 5px 13px; border-radius: 20px; font-size: 12px; color: #E8F5E9; letter-spacing: 0.02em;">
+                                        {$headline} &bull; {$dateFormatted}
+                                    </div>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- Content Area -->
+                <tr>
+                    <td style="padding: 34px 36px 28px; background-color: #FFFFFF;">
+                        <!-- Micro-pill Badge -->
+                        <div style="margin-bottom: 18px;">
+                            <span style="display: inline-block; padding: 6px 14px; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; border-radius: 50px; background: {$badgeBg}; color: {$badgeColor}; border: 1px solid {$badgeBorder};">
+                                <span style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background-color: {$badgeDot}; margin-right: 6px; vertical-align: middle;"></span>
+                                {$badgeText}
+                            </span>
+                        </div>
+
+                        {$contentHtml}
+                    </td>
+                </tr>
+
+                <!-- Footer -->
+                <tr>
+                    <td style="background-color: #FAF8F4; padding: 22px 36px; border-top: 1px solid #EDE8DF; text-align: center; font-size: 12px; color: #76867D; line-height: 1.6;">
+                        Automated real-time notification dispatched to <strong style="color: #E50919;">hello@probirdsports.com</strong><br>
+                        ProBird Sports Admin Portal &bull; Bengaluru, India
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
+HTML;
+    }
+
+    /**
+     * Build the public Track Order URL for a given order number & phone.
+     */
+    public static function getTrackOrderUrl(string $orderNumber, string $phone = ''): string
+    {
+        $host = $_SERVER['HTTP_HOST'] ?? 'probirdsports.com';
+        if (stripos($host, 'probirdsports.com') !== false) {
+            $baseUrl = 'https://probirdsports.com';
+        } else {
+            $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+            $baseUrl = $scheme . '://' . $host;
+        }
+        $qs = 'order_number=' . urlencode($orderNumber);
+        if ($phone !== '') {
+            $qs .= '&mobile=' . urlencode($phone);
+        }
+        return $baseUrl . '/track-order?' . $qs;
+    }
+
+    /**
+     * 1b. Customer Order Confirmation Email (sent to customer's email with Track Order link)
+     */
+    public static function sendCustomerOrderConfirmation(array $order, array $items = []): bool
+    {
+        $rawEmail = trim((string)($order['customer_email'] ?? $order['email'] ?? ''));
+        if ($rawEmail === '' || !filter_var($rawEmail, FILTER_VALIDATE_EMAIL)) {
+            return false;
+        }
+
+        $rawOrderNum = (string)($order['order_number'] ?? '');
+        $rawPhone = (string)($order['shipping_phone'] ?? $order['customer_phone'] ?? '');
+        $orderNumber = htmlspecialchars($rawOrderNum ?: 'N/A', ENT_QUOTES, 'UTF-8');
+        $customerName = htmlspecialchars((string)($order['shipping_name'] ?? $order['customer_name'] ?? 'Customer'), ENT_QUOTES, 'UTF-8');
+
+        $rawPayMethod = (string)($order['payment_method'] ?? 'Online Payment');
+        $payMethod = htmlspecialchars(strtoupper($rawPayMethod) === 'CASHFREE' ? 'Online Payment' : $rawPayMethod, ENT_QUOTES, 'UTF-8');
+
+        $rawPayStatus = strtoupper((string)($order['payment_status'] ?? 'PENDING'));
+        $isPaid = ($rawPayStatus === 'PAID');
+        $payStatusLabel = htmlspecialchars(ucfirst(strtolower($rawPayStatus)), ENT_QUOTES, 'UTF-8');
+        $payStatusColor = $isPaid ? '#E50919' : '#B7791F';
+
+        $estDelivery = date('l, d M Y', strtotime('+4 days'));
+        $totalPaise = (int)($order['grand_total_amount'] ?? 0);
+        $totalRupees = number_format($totalPaise / 100, 2);
+        $totalHeading = $isPaid ? 'Total Amount Paid' : 'Total Amount Payable';
+
+        $addr1 = htmlspecialchars((string)($order['shipping_address_line1'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $addr2 = htmlspecialchars((string)($order['shipping_address_line2'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $city = htmlspecialchars((string)($order['shipping_city'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $state = htmlspecialchars((string)($order['shipping_state'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $pincode = htmlspecialchars((string)($order['shipping_postal_code'] ?? ''), ENT_QUOTES, 'UTF-8');
+
+        $addressHtml = "<div style=\"color:#14221A; font-weight:600;\">{$customerName}</div>";
+        if ($addr1 !== '') {
+            $addressHtml .= "<div>{$addr1}" . ($addr2 !== '' ? ", {$addr2}" : '') . "</div>";
+        }
+        $addressHtml .= "<div>{$city}, {$state} &ndash; {$pincode}</div>";
+
+        if (empty($items) && !empty($order['items'])) {
+            $items = $order['items'];
+        }
+
+        $itemsHtml = '';
+        $itemsPlain = '';
+        foreach ($items as $it) {
+            $title = htmlspecialchars((string)($it['title'] ?? $it['product_title'] ?? 'Item'), ENT_QUOTES, 'UTF-8');
+            $qty = (int)($it['quantity'] ?? $it['qty'] ?? 1);
+            $lineAmount = isset($it['total_amount'])
+                ? ((float)$it['total_amount'] / 100)
+                : (isset($it['line_total'])
+                    ? ((float)$it['line_total'] / 100)
+                    : (isset($it['line_total_rupees'])
+                        ? (float)$it['line_total_rupees']
+                        : ((isset($it['unit_price_amount']) ? ((float)$it['unit_price_amount'] / 100) : (float)($it['unit_price'] ?? 0)) * $qty)));
+            $lineFormatted = number_format($lineAmount, 2);
+
+            $itemsHtml .= "<tr>
+                <td style=\"padding: 8px 0; font-size: 13.5px; color: #1C2826;\">{$qty} &times; {$title}</td>
+                <td style=\"padding: 8px 0; font-size: 13.5px; font-weight: 600; color: #1C2826; text-align: right; white-space: nowrap;\">₹{$lineFormatted}</td>
+            </tr>";
+            $itemsPlain .= "- {$qty} x {$title}: Rs. {$lineFormatted}\n";
+        }
+
+        $trackUrl = self::getTrackOrderUrl($rawOrderNum, $rawPhone);
+        $trackUrlSafe = htmlspecialchars($trackUrl, ENT_QUOTES, 'UTF-8');
+        $shopUrlSafe = htmlspecialchars(preg_replace('#/track-order\?.*$#', '/shop', $trackUrl), ENT_QUOTES, 'UTF-8');
+
+        $subject = "Order Confirmed: #{$orderNumber} — ProBird Sports";
+
+        $html = <<<HTML
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Confirmed — ProBird Sports</title>
+</head>
+<body style="margin: 0; padding: 32px 12px; background-color: #F6F4EE; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1C2826; -webkit-font-smoothing: antialiased;">
+<table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #F6F4EE;">
+    <tr>
+        <td align="center">
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width: 580px; background-color: #FFFFFF; border: 1px solid #EBE6DC; border-radius: 14px; overflow: hidden; margin: 0 auto;">
+                <!-- Brand Wordmark -->
+                <tr>
+                    <td style="padding: 28px 32px 20px; text-align: center; border-bottom: 1px solid #F0ECE4;">
+                        <div style="font-family: Georgia, 'Times New Roman', serif; font-size: 22px; font-weight: 700; letter-spacing: 0.14em; color: #E50919; text-transform: uppercase;">
+                            PROBIRD SPORTS
+                        </div>
+                    </td>
+                </tr>
+
+                <!-- Confirmation Header -->
+                <tr>
+                    <td style="padding: 28px 32px 18px; text-align: center;">
+                        <div style="width: 48px; height: 48px; line-height: 48px; border-radius: 50%; background-color: #E8F5E9; color: #E50919; font-size: 22px; font-weight: 700; margin: 0 auto 14px; text-align: center;">
+                            &#10003;
+                        </div>
+                        <h1 style="margin: 0 0 8px; font-size: 22px; font-weight: 700; color: #14221A; letter-spacing: -0.01em;">
+                            Your Order is Confirmed!
+                        </h1>
+                        <p style="margin: 0; font-size: 13.5px; line-height: 1.6; color: #556459;">
+                            Thank you, {$customerName}! Your order has been successfully placed. We'll notify you once it has been shipped.
+                        </p>
+                    </td>
+                </tr>
+
+                <!-- Receipt Card -->
+                <tr>
+                    <td style="padding: 0 32px 22px;">
+                        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color: #FAF9F5; border: 1px solid #E8E2D6; border-radius: 10px;">
+                            <tr>
+                                <td style="padding: 20px 22px;">
+                                    <!-- 2x2 Meta Grid -->
+                                    <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom: 16px;">
+                                        <tr>
+                                            <td width="50%" valign="top" style="padding-bottom: 14px; padding-right: 10px;">
+                                                <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #8C988F; margin-bottom: 3px;">Order Number</div>
+                                                <div style="font-size: 14px; font-weight: 700; color: #E50919;">#{$orderNumber}</div>
+                                            </td>
+                                            <td width="50%" valign="top" style="padding-bottom: 14px;">
+                                                <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #8C988F; margin-bottom: 3px;">Payment Method</div>
+                                                <div style="font-size: 14px; font-weight: 700; color: #14221A;">{$payMethod}</div>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td width="50%" valign="top" style="padding-right: 10px;">
+                                                <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #8C988F; margin-bottom: 3px;">Payment Status</div>
+                                                <div style="font-size: 14px; font-weight: 700; color: {$payStatusColor};">{$payStatusLabel}</div>
+                                            </td>
+                                            <td width="50%" valign="top">
+                                                <div style="font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: #8C988F; margin-bottom: 3px;">Estimated Delivery</div>
+                                                <div style="font-size: 14px; font-weight: 700; color: #14221A;">{$estDelivery}</div>
+                                            </td>
+                                        </tr>
+                                    </table>
+
+                                    <!-- Delivery Address -->
+                                    <div style="border-top: 1px solid #E8E2D6; padding: 14px 0; font-size: 13px; line-height: 1.6; color: #556459;">
+                                        <div style="font-size: 13px; font-weight: 700; color: #14221A; margin-bottom: 6px;">Delivery Address</div>
+                                        {$addressHtml}
+                                    </div>
+
+                                    <!-- Order Items -->
+                                    <div style="border-top: 1px solid #E8E2D6; padding: 12px 0;">
+                                        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                                            {$itemsHtml}
+                                        </table>
+                                    </div>
+
+                                    <!-- Total -->
+                                    <div style="border-top: 1px solid #E8E2D6; padding-top: 14px;">
+                                        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                                            <tr>
+                                                <td style="font-size: 14px; font-weight: 700; color: #14221A;">{$totalHeading}</td>
+                                                <td style="font-size: 18px; font-weight: 800; color: #E50919; text-align: right;">₹{$totalRupees}</td>
+                                            </tr>
+                                        </table>
+                                    </div>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- Action Buttons -->
+                <tr>
+                    <td style="padding: 0 32px 26px;">
+                        <table width="100%" cellpadding="0" cellspacing="0" border="0">
+                            <tr>
+                                <td width="48%" style="padding-right: 6px;">
+                                    <a href="{$trackUrlSafe}" style="display: block; background-color: #E50919; color: #FFFFFF !important; text-decoration: none; text-align: center; padding: 13px 14px; border-radius: 8px; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">
+                                        Track Your Order
+                                    </a>
+                                </td>
+                                <td width="48%" style="padding-left: 6px;">
+                                    <a href="{$shopUrlSafe}" style="display: block; background-color: #FFFFFF; color: #14221A !important; text-decoration: none; text-align: center; padding: 12px 14px; border-radius: 8px; border: 1px solid #DDD6C9; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;">
+                                        Continue Shopping
+                                    </a>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <!-- Support Footer -->
+                <tr>
+                    <td style="padding: 20px 32px 26px; border-top: 1px solid #EBE6DC; text-align: center; background-color: #FFFFFF;">
+                        <div style="font-size: 13px; font-weight: 700; color: #14221A; margin-bottom: 4px;">Need help with your order?</div>
+                        <div style="font-size: 12.5px; color: #6B7280; margin-bottom: 4px;">For any questions regarding your order, we're here to help.</div>
+                        <a href="mailto:hello@probirdsports.com" style="font-size: 13px; font-weight: 600; color: #E50919; text-decoration: none;">hello@probirdsports.com</a>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>
+HTML;
+
+        $plain = <<<TXT
+PROBIRD SPORTS — ORDER CONFIRMED
+==================================================
+Thank you, {$customerName}! Your order has been successfully placed.
+
+Order Number:       #{$orderNumber}
+Payment Method:     {$payMethod}
+Payment Status:     {$payStatusLabel}
+Estimated Delivery: {$estDelivery}
+
+Delivery Address:
+{$customerName}
+{$addr1} {$addr2}
+{$city}, {$state} - {$pincode}
+
+Items:
+{$itemsPlain}
+{$totalHeading}: Rs. {$totalRupees}
+
+Track Your Order:
+{$trackUrl}
+
+Need help? Email us at hello@probirdsports.com
+TXT;
+
+        return self::sendEmail($subject, $html, $plain, self::FROM_EMAIL, $rawEmail);
+    }
+
+    /**
+     * 1. Alert: Customer Placed a New Order
+     */
+    public static function notifyOrderPlaced(array $order, array $items = []): bool
+    {
+        $orderNumber = htmlspecialchars((string)($order['order_number'] ?? 'N/A'), ENT_QUOTES, 'UTF-8');
+        $customerName = htmlspecialchars((string)($order['shipping_name'] ?? $order['customer_name'] ?? 'Valued Customer'), ENT_QUOTES, 'UTF-8');
+        $phone = htmlspecialchars((string)($order['shipping_phone'] ?? $order['customer_phone'] ?? 'N/A'), ENT_QUOTES, 'UTF-8');
+        $rawEmail = (string)($order['customer_email'] ?? $order['email'] ?? '');
+        $email = !empty($rawEmail) ? htmlspecialchars($rawEmail, ENT_QUOTES, 'UTF-8') : '<span style="color:#9CA3AF; font-style:italic;">Not provided</span>';
+
+        $payMethod = htmlspecialchars((string)($order['payment_method'] ?? 'ONLINE'), ENT_QUOTES, 'UTF-8');
+        $payStatus = htmlspecialchars((string)($order['payment_status'] ?? 'PENDING'), ENT_QUOTES, 'UTF-8');
+
+        $totalPaise = (int)($order['grand_total_amount'] ?? 0);
+        $totalRupees = number_format($totalPaise / 100, 2);
+
+        $addr1 = htmlspecialchars((string)($order['shipping_address_line1'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $addr2 = htmlspecialchars((string)($order['shipping_address_line2'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $city = htmlspecialchars((string)($order['shipping_city'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $state = htmlspecialchars((string)($order['shipping_state'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $pincode = htmlspecialchars((string)($order['shipping_postal_code'] ?? ''), ENT_QUOTES, 'UTF-8');
+        $fullAddress = trim("{$addr1} " . ($addr2 ? "{$addr2} " : "") . "{$city}, {$state} - {$pincode}");
+
+        $rawNotes = trim((string)($order['customer_notes'] ?? ''));
+        $rawCoupon = trim((string)($order['coupon_code'] ?? ''));
+
+        if (empty($items) && !empty($order['items'])) {
+            $items = $order['items'];
+        }
+
+        // Build items table rows
+        $itemsHtml = '';
+        $itemsPlain = '';
+        foreach ($items as $it) {
+            $title = htmlspecialchars((string)($it['title'] ?? 'Item'), ENT_QUOTES, 'UTF-8');
+            $qty = (int)($it['quantity'] ?? $it['qty'] ?? 1);
+            $unitP = isset($it['unit_price_amount']) ? ($it['unit_price_amount'] / 100) : (float)($it['unit_price'] ?? 0);
+            $lineTot = isset($it['line_total']) ? ($it['line_total'] / 100) : ($unitP * $qty);
+
+            $itemsHtml .= "<tr style='border-bottom: 1px solid #F0ECE4;'>
+                <td style='padding: 11px 14px; font-size: 13.5px; color: #1F2937;'><strong>{$title}</strong></td>
+                <td style='padding: 11px 14px; text-align: center; font-size: 13.5px; color: #374151;'>{$qty}</td>
+                <td style='padding: 11px 14px; text-align: right; font-size: 13.5px; color: #374151;'>₹" . number_format($unitP, 2) . "</td>
+                <td style='padding: 11px 14px; text-align: right; font-size: 13.5px; font-weight: 700; color: #E50919;'>₹" . number_format($lineTot, 2) . "</td>
+            </tr>";
+
+            $itemsPlain .= "- {$title} x {$qty} @ ₹" . number_format($unitP, 2) . " = ₹" . number_format($lineTot, 2) . "\n";
+        }
+
+        $subject = "🛒 [New Order #{$orderNumber}] ₹{$totalRupees} placed by {$customerName}";
+
+        // Optional rows for notes and coupon
+        $couponRow = '';
+        if ($rawCoupon !== '' && strtoupper($rawCoupon) !== 'NONE') {
+            $couponSafe = htmlspecialchars($rawCoupon, ENT_QUOTES, 'UTF-8');
+            $couponRow = "<tr><th style='width: 140px; text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;'>Coupon Applied</th><td style='padding: 11px 15px; font-size: 13.5px; color: #15803D; font-weight: 700; border-bottom: 1px solid #EDE8DF;'><span style='background:#DCFCE7; padding:3px 9px; border-radius:6px; border:1px solid #BBF7D0;'>{$couponSafe}</span></td></tr>";
+        }
+
+        $notesBlock = '';
+        if ($rawNotes !== '' && strtolower($rawNotes) !== 'none') {
+            $notesSafe = nl2br(htmlspecialchars($rawNotes, ENT_QUOTES, 'UTF-8'));
+            $notesBlock = "<div style='margin-top: 18px; padding: 15px 18px; background: #FAF9F5; border: 1px solid #EAE5D9; border-left: 4px solid #E50919; border-radius: 0 10px 10px 0;'><div style='font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #E50919; margin-bottom: 5px;'>Delivery Notes</div><div style='font-size: 13.5px; color: #2D3748;'>{$notesSafe}</div></div>";
+        }
+
+        $trackUrlSafe = htmlspecialchars(self::getTrackOrderUrl((string)($order['order_number'] ?? ''), (string)($order['shipping_phone'] ?? $order['customer_phone'] ?? '')), ENT_QUOTES, 'UTF-8');
+
+        $contentHtml = <<<HTML
+        <h2 style="margin: 0 0 16px; font-family: Georgia, 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: #14221A; line-height: 1.35;">
+            Order #{$orderNumber} Placed Successfully
+        </h2>
+
+        <!-- Order Summary Card Table -->
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #EDE8DF; border-radius: 12px; overflow: hidden; margin-bottom: 22px; background: #FFFFFF;">
+            <tr>
+                <th style="width: 140px; text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Order Number</th>
+                <td style="padding: 11px 15px; font-size: 15px; font-weight: 700; color: #E50919; border-bottom: 1px solid #EDE8DF;">#{$orderNumber}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Grand Total</th>
+                <td style="padding: 11px 15px; font-size: 16px; font-weight: 700; color: #166534; border-bottom: 1px solid #EDE8DF;">₹{$totalRupees}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Payment</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; color: #1F2937; border-bottom: 1px solid #EDE8DF;"><strong>{$payMethod}</strong> &bull; {$payStatus}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Customer</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; font-weight: 600; color: #111827; border-bottom: 1px solid #EDE8DF;">{$customerName}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Phone</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;"><a href="tel:{$phone}" style="color: #E50919; font-weight: 600; text-decoration: none;">{$phone}</a></td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Email</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;">{$email}</td>
+            </tr>
+            {$couponRow}
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6;">Delivery Address</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; line-height: 1.5; color: #374151;">{$fullAddress}</td>
+            </tr>
+        </table>
+
+        {$notesBlock}
+
+        <div style="font-size: 11.5px; font-weight: 700; color: #E50919; text-transform: uppercase; letter-spacing: 0.09em; margin: 24px 0 8px;">
+            Order Items Breakdown:
+        </div>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #EDE8DF; border-radius: 12px; overflow: hidden; margin-bottom: 24px;">
+            <thead>
+                <tr style="background-color: #F8F6F0;">
+                    <th style="text-align: left; padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #E50919; border-bottom: 2px solid #E5DFD5;">Product / Variant</th>
+                    <th style="text-align: center; width: 50px; padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #E50919; border-bottom: 2px solid #E5DFD5;">Qty</th>
+                    <th style="text-align: right; width: 85px; padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #E50919; border-bottom: 2px solid #E5DFD5;">Unit</th>
+                    <th style="text-align: right; width: 95px; padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #E50919; border-bottom: 2px solid #E5DFD5;">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                {$itemsHtml}
+            </tbody>
+        </table>
+
+        <div style="text-align: center; margin: 26px 0 8px;">
+            <a href="https://probirdsports.com/admin/order-detail.php?id={$orderNumber}" style="display: inline-block; background-color: #E50919; color: #FFFFFF !important; text-decoration: none; padding: 13px 26px; border-radius: 50px; font-weight: 600; font-size: 13px; letter-spacing: 0.03em; margin: 4px;">
+                View Order in Admin Core &rarr;
+            </a>
+            <a href="{$trackUrlSafe}" style="display: inline-block; background-color: #FFFFFF; color: #E50919 !important; text-decoration: none; padding: 12px 26px; border-radius: 50px; border: 1px solid #E50919; font-weight: 600; font-size: 13px; letter-spacing: 0.03em; margin: 4px;">
+                Track Order Status
+            </a>
+        </div>
+HTML;
+
+        $plain = <<<TXT
+==================================================
+PROBIRD SPORTS — NEW ORDER PLACED ALERT
+==================================================
+Order Number:    #{$orderNumber}
+Grand Total:     Rs. {$totalRupees}
+Payment Method:  {$payMethod} (Status: {$payStatus})
+
+CUSTOMER DETAILS:
+Name:            {$customerName}
+Phone:           {$phone}
+Email:           {$rawEmail}
+Delivery Address:
+{$fullAddress}
+
+ORDERED ITEMS:
+{$itemsPlain}
+--------------------------------------------------
+View order details in Admin:
+https://probirdsports.com/admin/order-detail.php?id={$orderNumber}
+
+Dispatched to hello@probirdsports.com
+TXT;
+
+        $html = self::wrapHtml("NEW ORDER: #{$orderNumber}", 'gold', "Customer Order Placed", $contentHtml);
+        $replyTo = (!empty($order['customer_email']) && filter_var($order['customer_email'], FILTER_VALIDATE_EMAIL)) 
+            ? (string)$order['customer_email'] 
+            : self::FROM_EMAIL;
+
+        return self::sendEmail($subject, $html, $plain, $replyTo);
+    }
+
+    /**
+     * 2. Alert: Order Payment Paid / Confirmed
+     */
+    public static function notifyOrderPaid(array $order, string $paymentRef = '', string $gateway = 'Cashfree'): bool
+    {
+        $orderNumber = htmlspecialchars((string)($order['order_number'] ?? 'N/A'), ENT_QUOTES, 'UTF-8');
+        $customerName = htmlspecialchars((string)($order['shipping_name'] ?? $order['customer_name'] ?? 'Valued Customer'), ENT_QUOTES, 'UTF-8');
+        $phone = htmlspecialchars((string)($order['shipping_phone'] ?? $order['customer_phone'] ?? 'N/A'), ENT_QUOTES, 'UTF-8');
+
+        $totalPaise = (int)($order['grand_total_amount'] ?? 0);
+        $totalRupees = number_format($totalPaise / 100, 2);
+        $gatewaySafe = htmlspecialchars($gateway, ENT_QUOTES, 'UTF-8');
+        $refSafe = htmlspecialchars($paymentRef ?: 'Verified', ENT_QUOTES, 'UTF-8');
+
+        $subject = "💳 [Payment Received] ₹{$totalRupees} confirmed for Order #{$orderNumber}";
+
+
+        $contentHtml = <<<HTML
+        <h2 style="margin: 0 0 16px; font-family: Georgia, 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: #14221A; line-height: 1.35;">
+            Payment Confirmed for Order #{$orderNumber}
+        </h2>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #EDE8DF; border-radius: 12px; overflow: hidden; margin-bottom: 24px; background: #FFFFFF;">
+            <tr>
+                <th style="width: 140px; text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Order Number</th>
+                <td style="padding: 11px 15px; font-size: 15px; font-weight: 700; color: #E50919; border-bottom: 1px solid #EDE8DF;">#{$orderNumber}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Amount Received</th>
+                <td style="padding: 11px 15px; font-size: 16px; font-weight: 700; color: #166534; border-bottom: 1px solid #EDE8DF;">₹{$totalRupees} (PAID)</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Payment Gateway</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; color: #1F2937; border-bottom: 1px solid #EDE8DF;">{$gatewaySafe}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Transaction ID</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; font-family: monospace; color: #374151; border-bottom: 1px solid #EDE8DF;"><code>{$refSafe}</code></td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Customer</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; font-weight: 600; color: #111827; border-bottom: 1px solid #EDE8DF;">{$customerName}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Phone</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;"><a href="tel:{$phone}" style="color: #E50919; font-weight: 600; text-decoration: none;">{$phone}</a></td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6;">Fulfillment</th>
+                <td style="padding: 11px 15px; font-size: 13px; color: #15803D; font-weight: 600;">Auto-registered with Ekart Logistics for dispatch</td>
+            </tr>
+        </table>
+
+        <div style="text-align: center; margin: 26px 0 8px;">
+            <a href="https://probirdsports.com/admin/order-detail.php?id={$orderNumber}" style="display: inline-block; background-color: #E50919; color: #FFFFFF !important; text-decoration: none; padding: 13px 32px; border-radius: 50px; font-weight: 600; font-size: 13.5px; letter-spacing: 0.03em; box-shadow: 0 4px 14px rgba(229, 9, 25, 0.25);">
+                Open Order Details &rarr;
+            </a>
+        </div>
+HTML;
+
+        $plain = <<<TXT
+==================================================
+PROBIRD SPORTS — PAYMENT RECEIVED ALERT
+==================================================
+Order Number:    #{$orderNumber}
+Amount Paid:     Rs. {$totalRupees}
+Status:          PAID (Confirmed)
+Gateway:         {$gateway}
+Transaction Ref: {$paymentRef}
+
+Customer:        {$customerName} ({$phone})
+
+Order has been scheduled for Ekart Logistics fulfillment.
+View order: https://probirdsports.com/admin/order-detail.php?id={$orderNumber}
+
+Dispatched to hello@probirdsports.com
+TXT;
+
+        $html = self::wrapHtml("PAYMENT CONFIRMED: #{$orderNumber}", 'purple', "Payment Verified & Paid", $contentHtml);
+        return self::sendEmail($subject, $html, $plain, self::FROM_EMAIL);
+    }
+
+    /**
+     * 3. Alert: Customer Product Review Submitted
+     */
+    public static function notifyCustomerReview(array $reviewData, ?string $productTitle = null): bool
+    {
+        $customerName = htmlspecialchars(trim((string)($reviewData['customer_name'] ?? 'Customer')), ENT_QUOTES, 'UTF-8');
+        $rating = max(1, min(5, (int)($reviewData['rating'] ?? 5)));
+        $stars = str_repeat('★', $rating) . str_repeat('☆', 5 - $rating);
+        
+        $rawTitle = trim((string)($reviewData['title'] ?? ''));
+        $rawComment = trim((string)($reviewData['comment'] ?? ''));
+        $comment = nl2br(htmlspecialchars($rawComment, ENT_QUOTES, 'UTF-8'));
+        $product = htmlspecialchars($productTitle ?: (string)($reviewData['product_id'] ?? 'ABC+ Botanical Powder'), ENT_QUOTES, 'UTF-8');
+
+        $rawEmail = trim((string)($reviewData['customer_email'] ?? ''));
+        $rawPhone = trim((string)($reviewData['customer_phone'] ?? ''));
+        $email = !empty($rawEmail) ? htmlspecialchars($rawEmail, ENT_QUOTES, 'UTF-8') : '<span style="color:#9CA3AF; font-style:italic;">Not provided</span>';
+        $phone = !empty($rawPhone) ? htmlspecialchars($rawPhone, ENT_QUOTES, 'UTF-8') : '<span style="color:#9CA3AF; font-style:italic;">Not provided</span>';
+
+        $subject = "⭐ [New {$rating}★ Review] {$customerName} reviewed {$product}";
+
+        // Review title row (omit cleanly if empty or just quotes)
+        $titleRow = '';
+        if ($rawTitle !== '' && $rawTitle !== '""') {
+            $cleanTitle = htmlspecialchars($rawTitle, ENT_QUOTES, 'UTF-8');
+            $titleRow = "<tr>
+                <th style='width: 140px; text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;'>Review Title</th>
+                <td style='padding: 11px 15px; font-size: 13.5px; font-weight: 600; color: #111827; border-bottom: 1px solid #EDE8DF;'>“{$cleanTitle}”</td>
+            </tr>";
+        }
+
+
+        $contentHtml = <<<HTML
+        <h2 style="margin: 0 0 16px; font-family: Georgia, 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: #14221A; line-height: 1.35;">
+            New Product Review Awaiting Moderation
+        </h2>
+
+        <!-- Details Card Table -->
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #EDE8DF; border-radius: 12px; overflow: hidden; margin-bottom: 22px; background: #FFFFFF;">
+            <tr>
+                <th style="width: 140px; text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Rating Score</th>
+                <td style="padding: 11px 15px; border-bottom: 1px solid #EDE8DF;">
+                    <span style="color: #F59E0B; font-size: 17px; letter-spacing: 2px;">{$stars}</span>
+                    <span style="display: inline-block; margin-left: 8px; padding: 2px 9px; border-radius: 12px; background-color: #FEF3C7; color: #92400E; font-size: 12px; font-weight: 700; border: 1px solid #FDE68A;">{$rating}.0 / 5</span>
+                </td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Product</th>
+                <td style="padding: 11px 15px; font-size: 14px; font-weight: 700; color: #E50919; border-bottom: 1px solid #EDE8DF;">{$product}</td>
+            </tr>
+            {$titleRow}
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Customer</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; font-weight: 600; color: #111827; border-bottom: 1px solid #EDE8DF;">{$customerName}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Email</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;">{$email}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Phone</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;">{$phone}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6;">Review Status</th>
+                <td style="padding: 11px 15px;">
+                    <span style="display: inline-block; padding: 3px 11px; border-radius: 12px; background: #FEF3C7; color: #92400E; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; border: 1px solid #FDE68A;">PENDING APPROVAL</span>
+                </td>
+            </tr>
+        </table>
+
+        <!-- Elegant Quotation Box -->
+        <div style="margin: 22px 0 26px; padding: 18px 22px; background: #FAF9F5; border: 1px solid #EAE5D9; border-left: 4px solid #E50919; border-radius: 0 12px 12px 0;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: #E50919; margin-bottom: 8px;">
+                Customer Feedback:
+            </div>
+            <div style="font-size: 14.5px; line-height: 1.65; color: #1C2E24; font-style: italic;">
+                “{$comment}”
+            </div>
+        </div>
+
+        <div style="text-align: center; margin: 26px 0 8px;">
+            <a href="https://probirdsports.com/admin/reviews.php" style="display: inline-block; background-color: #E50919; color: #FFFFFF !important; text-decoration: none; padding: 13px 32px; border-radius: 50px; font-weight: 600; font-size: 13.5px; letter-spacing: 0.03em; box-shadow: 0 4px 14px rgba(229, 9, 25, 0.25);">
+                Moderate Review in Admin &rarr;
+            </a>
+        </div>
+HTML;
+
+        $plain = <<<TXT
+==================================================
+PROBIRD SPORTS — NEW CUSTOMER REVIEW ALERT
+==================================================
+Rating:       {$rating}/5 ({$stars})
+Product:      {$product}
+Title:        {$rawTitle}
+Customer:     {$customerName}
+Email:        {$rawEmail}
+Phone:        {$rawPhone}
+
+FEEDBACK:
+{$rawComment}
+
+Moderate reviews in Admin: https://probirdsports.com/admin/reviews.php
+Dispatched to hello@probirdsports.com
+TXT;
+
+        $html = self::wrapHtml("CUSTOMER REVIEW: {$rating} STARS", 'amber', "New Product Review", $contentHtml);
+        $replyTo = (!empty($reviewData['customer_email']) && filter_var($reviewData['customer_email'], FILTER_VALIDATE_EMAIL)) 
+            ? (string)$reviewData['customer_email'] 
+            : self::FROM_EMAIL;
+
+        return self::sendEmail($subject, $html, $plain, $replyTo);
+    }
+
+    /**
+     * 4. Alert: Contact Form Submission
+     */
+    public static function notifyContactInquiry(array $inquiry): bool
+    {
+        $name = htmlspecialchars((string)($inquiry['name'] ?? 'Visitor'), ENT_QUOTES, 'UTF-8');
+        $rawEmail = (string)($inquiry['email'] ?? '');
+        $email = !empty($rawEmail) ? htmlspecialchars($rawEmail, ENT_QUOTES, 'UTF-8') : '<span style="color:#9CA3AF; font-style:italic;">Not provided</span>';
+        $phone = htmlspecialchars((string)($inquiry['phone'] ?? 'Not provided'), ENT_QUOTES, 'UTF-8');
+        $category = htmlspecialchars((string)($inquiry['category'] ?? 'General Inquiry'), ENT_QUOTES, 'UTF-8');
+        $rawMessage = (string)($inquiry['message'] ?? '');
+        $messageHtml = nl2br(htmlspecialchars($rawMessage, ENT_QUOTES, 'UTF-8'));
+        $id = htmlspecialchars((string)($inquiry['id'] ?? ''), ENT_QUOTES, 'UTF-8');
+
+        $subject = "🌱 [Contact Enquiry] {$category} from {$name}";
+
+
+        $contentHtml = <<<HTML
+        <h2 style="margin: 0 0 16px; font-family: Georgia, 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: #14221A; line-height: 1.35;">
+            New Contact Message Received
+        </h2>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #EDE8DF; border-radius: 12px; overflow: hidden; margin-bottom: 22px; background: #FFFFFF;">
+            <tr>
+                <th style="width: 140px; text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Full Name</th>
+                <td style="padding: 11px 15px; font-size: 14px; font-weight: 600; color: #111827; border-bottom: 1px solid #EDE8DF;">{$name}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Email</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;"><a href="mailto:{$rawEmail}" style="color: #E50919; font-weight: 600; text-decoration: none;">{$email}</a></td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Phone</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;"><a href="tel:{$phone}" style="color: #E50919; font-weight: 600; text-decoration: none;">{$phone}</a></td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Topic / Category</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; font-weight: 600; color: #E50919; border-bottom: 1px solid #EDE8DF;">{$category}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6;">Inquiry ID</th>
+                <td style="padding: 11px 15px; font-size: 12.5px; font-family: monospace; color: #64748B;"><code>{$id}</code></td>
+            </tr>
+        </table>
+
+        <!-- Message Box -->
+        <div style="margin: 22px 0 26px; padding: 18px 22px; background: #FAF9F5; border: 1px solid #EAE5D9; border-left: 4px solid #E50919; border-radius: 0 12px 12px 0;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: #E50919; margin-bottom: 8px;">
+                Message Content:
+            </div>
+            <div style="font-size: 14px; line-height: 1.65; color: #1C2E24;">
+                {$messageHtml}
+            </div>
+        </div>
+
+        <div style="text-align: center; margin: 26px 0 8px;">
+            <a href="mailto:{$rawEmail}?subject=Re:%20ProBird%20Sports%20Enquiry%20- {$category}" style="display: inline-block; background-color: #E50919; color: #FFFFFF !important; text-decoration: none; padding: 13px 32px; border-radius: 50px; font-weight: 600; font-size: 13.5px; letter-spacing: 0.03em; box-shadow: 0 4px 14px rgba(229, 9, 25, 0.25);">
+                Reply to {$name} &rarr;
+            </a>
+        </div>
+HTML;
+
+        $plain = <<<TXT
+==================================================
+PROBIRD SPORTS — CONTACT INQUIRY ALERT
+==================================================
+From:     {$inquiry['name']}
+Email:    {$inquiry['email']}
+Phone:    {$inquiry['phone']}
+Subject:  {$inquiry['category']}
+ID:       {$inquiry['id']}
+
+MESSAGE:
+{$rawMessage}
+
+Reply directly to {$inquiry['email']}
+Dispatched to hello@probirdsports.com
+TXT;
+
+        $html = self::wrapHtml("CONTACT ENQUIRY", 'blue', "Customer Contact Message", $contentHtml);
+        return self::sendEmail($subject, $html, $plain, $inquiry['email'] ?? self::FROM_EMAIL);
+    }
+
+    /**
+     * 5. Alert: Partnership Application Submitted
+     */
+    public static function notifyPartnershipApplication(array $inquiry): bool
+    {
+        $name = htmlspecialchars((string)($inquiry['name'] ?? 'Partner Applicant'), ENT_QUOTES, 'UTF-8');
+        $rawEmail = (string)($inquiry['email'] ?? '');
+        $email = !empty($rawEmail) ? htmlspecialchars($rawEmail, ENT_QUOTES, 'UTF-8') : '<span style="color:#9CA3AF; font-style:italic;">Not provided</span>';
+        $phone = htmlspecialchars((string)($inquiry['phone'] ?? 'Not provided'), ENT_QUOTES, 'UTF-8');
+        $company = htmlspecialchars((string)($inquiry['company'] ?? 'Individual / Not specified'), ENT_QUOTES, 'UTF-8');
+        $category = htmlspecialchars((string)($inquiry['category'] ?? 'Partnership'), ENT_QUOTES, 'UTF-8');
+        $rawMessage = (string)($inquiry['message'] ?? '');
+        $messageHtml = nl2br(htmlspecialchars($rawMessage, ENT_QUOTES, 'UTF-8'));
+        $id = htmlspecialchars((string)($inquiry['id'] ?? ''), ENT_QUOTES, 'UTF-8');
+
+        $subject = "🤝 [Partnership Proposal] {$company} ({$name}) - {$category}";
+
+
+        $contentHtml = <<<HTML
+        <h2 style="margin: 0 0 16px; font-family: Georgia, 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: #14221A; line-height: 1.35;">
+            New Strategic Partnership Proposal
+        </h2>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #EDE8DF; border-radius: 12px; overflow: hidden; margin-bottom: 22px; background: #FFFFFF;">
+            <tr>
+                <th style="width: 140px; text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Applicant</th>
+                <td style="padding: 11px 15px; font-size: 14px; font-weight: 600; color: #111827; border-bottom: 1px solid #EDE8DF;">{$name}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Company / Brand</th>
+                <td style="padding: 11px 15px; font-size: 15px; font-weight: 700; color: #E50919; border-bottom: 1px solid #EDE8DF;">{$company}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Collaboration Focus</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; font-weight: 600; color: #92400E; border-bottom: 1px solid #EDE8DF;">{$category}</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Email</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;"><a href="mailto:{$rawEmail}" style="color: #E50919; font-weight: 600; text-decoration: none;">{$email}</a></td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Phone</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; border-bottom: 1px solid #EDE8DF;"><a href="tel:{$phone}" style="color: #E50919; font-weight: 600; text-decoration: none;">{$phone}</a></td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6;">Application ID</th>
+                <td style="padding: 11px 15px; font-size: 12.5px; font-family: monospace; color: #64748B;"><code>{$id}</code></td>
+            </tr>
+        </table>
+
+        <!-- Proposal Box -->
+        <div style="margin: 22px 0 26px; padding: 18px 22px; background: #FAF9F5; border: 1px solid #EAE5D9; border-left: 4px solid #E50919; border-radius: 0 12px 12px 0;">
+            <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.09em; color: #E50919; margin-bottom: 8px;">
+                Partnership Proposal:
+            </div>
+            <div style="font-size: 14px; line-height: 1.65; color: #1C2E24;">
+                {$messageHtml}
+            </div>
+        </div>
+
+        <div style="text-align: center; margin: 26px 0 8px;">
+            <a href="mailto:{$rawEmail}?subject=ProBird Sports%20Partnership%20Discussion%20- {$company}" style="display: inline-block; background-color: #E50919; color: #FFFFFF !important; text-decoration: none; padding: 13px 32px; border-radius: 50px; font-weight: 600; font-size: 13.5px; letter-spacing: 0.03em; box-shadow: 0 4px 14px rgba(229, 9, 25, 0.25);">
+                Connect with {$name} &rarr;
+            </a>
+        </div>
+HTML;
+
+        $plain = <<<TXT
+==================================================
+PROBIRD SPORTS — PARTNERSHIP APPLICATION ALERT
+==================================================
+Applicant:  {$inquiry['name']}
+Company:    {$inquiry['company']}
+Category:   {$inquiry['category']}
+Email:      {$inquiry['email']}
+Phone:      {$inquiry['phone']}
+ID:         {$inquiry['id']}
+
+PROPOSAL:
+{$rawMessage}
+
+Reply directly to {$inquiry['email']}
+Dispatched to hello@probirdsports.com
+TXT;
+
+        $html = self::wrapHtml("PARTNERSHIP PROPOSAL", 'gold', "Strategic Alliance Application", $contentHtml);
+        return self::sendEmail($subject, $html, $plain, $inquiry['email'] ?? self::FROM_EMAIL);
+    }
+
+    /**
+     * 6. Alert: Welcome Lead / Discount Claimed
+     */
+    public static function notifyLeadCapture(string $mobile, string $category = 'Welcome Offer (PROBIRD10)', ?string $ip = null): bool
+    {
+        $mobileSafe = htmlspecialchars($mobile, ENT_QUOTES, 'UTF-8');
+        $catSafe = htmlspecialchars($category, ENT_QUOTES, 'UTF-8');
+        $ipSafe = htmlspecialchars($ip ?: ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'), ENT_QUOTES, 'UTF-8');
+
+        $subject = "🎁 [New Subscriber Lead] +91 {$mobileSafe} claimed {$catSafe}";
+
+
+        $contentHtml = <<<HTML
+        <h2 style="margin: 0 0 16px; font-family: Georgia, 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: #14221A; line-height: 1.35;">
+            New Lead Subscribed to Welcome Offer
+        </h2>
+
+        <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #EDE8DF; border-radius: 12px; overflow: hidden; margin-bottom: 24px; background: #FFFFFF;">
+            <tr>
+                <th style="width: 140px; text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Mobile Number</th>
+                <td style="padding: 11px 15px; font-size: 16px; font-weight: 700; color: #E50919; border-bottom: 1px solid #EDE8DF;">
+                    <a href="tel:+91{$mobileSafe}" style="color: #E50919; text-decoration: none;">+91 {$mobileSafe}</a>
+                </td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Offer Claimed</th>
+                <td style="padding: 11px 15px; border-bottom: 1px solid #EDE8DF;">
+                    <span style="background: #DCFCE7; color: #166534; padding: 3px 10px; border-radius: 6px; font-weight: 700; font-size: 12px; border: 1px solid #BBF7D0;">10% Off Coupon (PROBIRD10)</span>
+                </td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">Source Channel</th>
+                <td style="padding: 11px 15px; font-size: 13.5px; color: #1F2937; border-bottom: 1px solid #EDE8DF;">Storefront Welcome Popup Modal</td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6; border-bottom: 1px solid #EDE8DF;">IP Address</th>
+                <td style="padding: 11px 15px; font-size: 13px; font-family: monospace; color: #64748B; border-bottom: 1px solid #EDE8DF;"><code>{$ipSafe}</code></td>
+            </tr>
+            <tr>
+                <th style="text-align: left; padding: 11px 15px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: #64748B; background: #FAF9F6;">Marketing Consent</th>
+                <td style="padding: 11px 15px; font-size: 13px; color: #15803D; font-weight: 600;">Opted In (SMS / WhatsApp Concierge)</td>
+            </tr>
+        </table>
+
+        <div style="text-align: center; margin: 26px 0 8px;">
+            <a href="https://probirdsports.com/admin/customers.php" style="display: inline-block; background-color: #E50919; color: #FFFFFF !important; text-decoration: none; padding: 13px 32px; border-radius: 50px; font-weight: 600; font-size: 13.5px; letter-spacing: 0.03em; box-shadow: 0 4px 14px rgba(229, 9, 25, 0.25);">
+                View Customers & Leads &rarr;
+            </a>
+        </div>
+HTML;
+
+        $plain = <<<TXT
+==================================================
+PROBIRD SPORTS — NEW SUBSCRIBER LEAD ALERT
+==================================================
+Mobile Number: +91 {$mobile}
+Offer Claimed: {$category}
+Source:        Storefront Welcome Popup Modal
+IP Address:    {$ipSafe}
+
+View leads in Admin: https://probirdsports.com/admin/customers.php
+Dispatched to hello@probirdsports.com
+TXT;
+
+        $html = self::wrapHtml("NEW SUBSCRIBER LEAD", 'blue', "Welcome Discount Claimed", $contentHtml);
+        return self::sendEmail($subject, $html, $plain, self::FROM_EMAIL);
+    }
+}

@@ -1,0 +1,17 @@
+Options -MultiViews
+RewriteEngine On
+
+# Protect sensitive directories and database/config files
+RewriteRule ^(storage|config|src|\.git|\.github)(/|$) - [F,L]
+<FilesMatch "\.(sqlite|sqlite3|db|env|log|zip|md)$">
+    Require all denied
+</FilesMatch>
+
+# Product clean slug URL: /product/<slug> -> product.php?slug=<slug>
+RewriteRule ^product/([^/]+)/?$ product.php?slug=$1 [L,QSA]
+
+# Extensionless PHP URLs (e.g. /shop -> shop.php, /about -> about.php)
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^(.+?)/?$ $1.php [L,QSA]

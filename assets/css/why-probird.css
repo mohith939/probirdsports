@@ -1,0 +1,667 @@
+/* ==========================================================================
+   ProBird Sports - Cinematic Trust Section ("Why ProBird Sports")
+   ========================================================================== */
+
+.pbs-trust {
+    --pbs-trust-bg: #000000;
+    --pbs-trust-red: #E50920;
+    --pbs-trust-red-dim: rgba(229, 9, 32, 0.24);
+    --pbs-trust-border: rgba(255, 255, 255, 0.11);
+    --pbs-trust-text: #ffffff;
+
+    position: relative;
+    background-color: var(--pbs-trust-bg);
+    color: var(--pbs-trust-text);
+    padding: 5.5rem 0 4.5rem;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+/* --------------------------------------------------------------------------
+   Background Warehouse Photograph & Lighting Scrim
+   -------------------------------------------------------------------------- */
+.pbs-trust__media {
+    position: absolute;
+    inset: -28px 0;
+    z-index: 0;
+    overflow: hidden;
+    transform: translate3d(0, var(--pbs-trust-parallax, 0px), 0);
+    will-change: transform;
+}
+
+.pbs-trust__picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.pbs-trust__bg-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center 25%;
+    display: block;
+    transform: scale(1.06);
+    filter: brightness(0.84) contrast(1.06);
+    transition: transform 1.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
+    will-change: transform, filter;
+}
+
+.pbs-trust.is-entered .pbs-trust__bg-img {
+    transform: scale(1);
+}
+
+.pbs-trust.has-card-hover .pbs-trust__bg-img {
+    filter: brightness(0.96) contrast(1.08);
+}
+
+.pbs-trust__scrim {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background:
+        linear-gradient(
+            90deg,
+            rgba(0, 0, 0, 0.96) 0%,
+            rgba(0, 0, 0, 0.76) 38%,
+            rgba(0, 0, 0, 0.26) 72%,
+            rgba(0, 0, 0, 0.48) 100%
+        ),
+        linear-gradient(
+            180deg,
+            rgba(0, 0, 0, 0.6) 0%,
+            rgba(0, 0, 0, 0.08) 28%,
+            rgba(0, 0, 0, 0.74) 68%,
+            #000000 100%
+        );
+    pointer-events: none;
+}
+
+.pbs-trust__container {
+    position: relative;
+    z-index: 2;
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 0 2rem;
+}
+
+/* --------------------------------------------------------------------------
+   A. Cinematic Hero Headline
+   -------------------------------------------------------------------------- */
+.pbs-trust__header {
+    max-width: 650px;
+    margin-bottom: 4rem;
+}
+
+.pbs-trust__eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.05rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-style: italic;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: #e4e4e7;
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pbs-trust.is-entered .pbs-trust__eyebrow {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pbs-trust__eyebrow-line {
+    display: inline-block;
+    width: 30px;
+    height: 2px;
+    background-color: var(--pbs-trust-red);
+    transform-origin: left center;
+    transform: scaleX(0);
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.1s;
+}
+
+.pbs-trust.is-entered .pbs-trust__eyebrow-line {
+    transform: scaleX(1);
+}
+
+.pbs-trust__title {
+    font-size: clamp(2.15rem, 4.1vw, 3.35rem);
+    font-weight: 800;
+    font-style: italic;
+    line-height: 1.06;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    margin-bottom: 0.55rem;
+}
+
+.pbs-trust__title-mask {
+    display: block;
+    overflow: hidden;
+}
+
+.pbs-trust__title-line {
+    display: block;
+    color: #ffffff;
+    transform: translateY(108%);
+    clip-path: inset(0 0 100% 0);
+    transition:
+        transform 0.78s cubic-bezier(0.16, 1, 0.3, 1) var(--line-delay, 0ms),
+        clip-path 0.78s cubic-bezier(0.16, 1, 0.3, 1) var(--line-delay, 0ms);
+    will-change: transform, clip-path;
+}
+
+.pbs-trust.is-entered .pbs-trust__title-line {
+    transform: translateY(0);
+    clip-path: inset(0 0 0% 0);
+}
+
+.pbs-trust__title-line--accent {
+    color: var(--pbs-trust-red);
+}
+
+.pbs-trust__swoosh {
+    display: block;
+    width: clamp(200px, 26vw, 300px);
+    height: 16px;
+    margin-top: 0.35rem;
+}
+
+/* --------------------------------------------------------------------------
+   B. Six Trust Pillars
+   -------------------------------------------------------------------------- */
+.pbs-trust__pillars-wrap {
+    position: relative;
+}
+
+.pbs-trust__grid {
+    display: grid;
+    grid-template-columns: repeat(var(--pillar-count, 6), minmax(0, 1fr));
+    gap: 1.05rem;
+    position: relative;
+    z-index: 2;
+}
+
+.pbs-pillar {
+    position: relative;
+    padding-top: 13px;
+    outline: none;
+    opacity: 0;
+    transform: translateY(28px) scale(0.96);
+    transition:
+        opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform, opacity;
+}
+
+.pbs-pillar.is-illuminated,
+.pbs-pillar.is-settled {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+}
+
+/* Skewed Number Badge */
+.pbs-pillar__badge-wrap {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 3;
+}
+
+.pbs-pillar__badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    height: 24px;
+    padding: 0 0.65rem;
+    background-color: #000000;
+    border: 1px solid rgba(229, 9, 32, 0.45);
+    border-radius: 4px;
+    transform: skewX(-14deg);
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.06em;
+    color: #e4e4e7;
+    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.35s ease, transform 0.3s ease;
+}
+
+.pbs-pillar.is-illuminated .pbs-pillar__badge {
+    background-color: var(--pbs-trust-red);
+    border-color: #ff6b79;
+    color: #ffffff;
+    transform: skewX(-14deg) scale(1.1);
+    box-shadow: 0 4px 20px rgba(229, 9, 32, 0.7);
+}
+
+.pbs-pillar.is-settled .pbs-pillar__badge {
+    background-color: #c2081c;
+    border-color: rgba(229, 9, 32, 0.8);
+    color: #ffffff;
+}
+
+/* Card Body */
+.pbs-pillar__inner {
+    position: relative;
+    height: 100%;
+    min-height: 204px;
+    padding: 2.15rem 0.95rem 1.45rem;
+    background: #000000;
+    border: 1px solid var(--pbs-trust-border);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    overflow: hidden;
+    transition:
+        transform 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.34s ease,
+        box-shadow 0.34s ease;
+}
+
+.pbs-pillar.is-illuminated .pbs-pillar__inner {
+    border-color: rgba(229, 9, 32, 0.6);
+    box-shadow: 0 12px 32px rgba(229, 9, 32, 0.18);
+}
+
+/* Progressive Red Edge Highlight */
+.pbs-pillar__edge {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 1px solid var(--pbs-trust-red);
+    opacity: 0;
+    clip-path: inset(100% 0 0 0);
+    transition: clip-path 0.36s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+    pointer-events: none;
+}
+
+.pbs-pillar:hover .pbs-pillar__inner,
+.pbs-pillar:focus-visible .pbs-pillar__inner {
+    transform: translateY(-7px);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.72), 0 0 24px rgba(229, 9, 32, 0.16);
+}
+
+.pbs-pillar:hover .pbs-pillar__edge,
+.pbs-pillar:focus-visible .pbs-pillar__edge {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+}
+
+/* Dual-Tone Icon Ring */
+.pbs-pillar__icon-ring {
+    width: 60px;
+    height: 60px;
+    border-radius: 14px;
+    margin-bottom: 1rem;
+    background: #000000;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #f4f4f5;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+        transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.32s ease,
+        background-color 0.32s ease,
+        box-shadow 0.32s ease;
+}
+
+.pbs-pillar__icon-ring svg,
+.pbs-pillar__icon-ring img {
+    width: 34px;
+    height: 34px;
+    display: block;
+}
+
+.pbs-pillar.is-illuminated .pbs-pillar__icon-ring {
+    border-color: rgba(229, 9, 32, 0.55);
+    box-shadow: 0 0 18px rgba(229, 9, 32, 0.24);
+    transform: scale(1.06);
+}
+
+.pbs-pillar:hover .pbs-pillar__icon-ring,
+.pbs-pillar:focus-visible .pbs-pillar__icon-ring {
+    transform: translateY(-3px) scale(1.1) rotate(-3deg);
+    border-color: rgba(229, 9, 32, 0.65);
+    box-shadow: 0 8px 22px rgba(229, 9, 32, 0.26);
+}
+
+/* Typography */
+.pbs-pillar__title {
+    font-size: 0.78rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.04em;
+    line-height: 1.38;
+    text-transform: uppercase;
+    color: #ffffff;
+    margin-bottom: 0.75rem;
+}
+
+.pbs-pillar__dash {
+    display: block;
+    width: 24px;
+    height: 2px;
+    background-color: rgba(229, 9, 32, 0.55);
+    transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.pbs-pillar.is-illuminated .pbs-pillar__dash,
+.pbs-pillar:hover .pbs-pillar__dash,
+.pbs-pillar:focus-visible .pbs-pillar__dash {
+    width: 40px;
+    background-color: var(--pbs-trust-red);
+}
+
+/* --------------------------------------------------------------------------
+   C. Signature Curved Red Connection Path
+   -------------------------------------------------------------------------- */
+.pbs-trust__arc-wrap {
+    position: relative;
+    margin-top: -6px;
+    z-index: 1;
+    pointer-events: none;
+}
+
+.pbs-trust__arc {
+    display: block;
+    width: 100%;
+    height: 54px;
+    overflow: visible;
+}
+
+.pbs-trust__arc-base {
+    stroke: var(--pbs-trust-red-dim);
+    stroke-width: 1.75;
+    fill: none;
+}
+
+.pbs-trust__arc-active {
+    stroke: var(--pbs-trust-red);
+    stroke-width: 2.35;
+    fill: none;
+}
+
+.pbs-trust__arc-scan {
+    stroke: #ff6e7c;
+    stroke-width: 4;
+    stroke-linecap: round;
+    fill: none;
+    opacity: 0;
+}
+
+.pbs-trust__arc-node {
+    fill: #000000;
+    stroke: rgba(229, 9, 32, 0.45);
+    stroke-width: 2;
+    transition: fill 0.28s ease, stroke 0.28s ease, transform 0.28s ease;
+    transform-origin: center;
+    transform-box: fill-box;
+}
+
+.pbs-trust__arc-node.is-active {
+    fill: #ffffff;
+    stroke: var(--pbs-trust-red);
+    transform: scale(1.42);
+}
+
+.pbs-trust__arc-node.is-settled {
+    fill: var(--pbs-trust-red);
+    stroke: #ff8a95;
+}
+
+/* Mobile Vertical Path (hidden on desktop) */
+.pbs-trust__vpath {
+    display: none;
+}
+
+/* --------------------------------------------------------------------------
+   D. Final CTA
+   -------------------------------------------------------------------------- */
+.pbs-trust__cta-row {
+    margin-top: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1.15rem;
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pbs-trust__cta-row.is-visible {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.pbs-trust__cta-slashes {
+    font-size: 0.9rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.1em;
+    color: rgba(229, 9, 32, 0.75);
+    user-select: none;
+}
+
+.pbs-trust__cta {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 0.94rem 2.05rem;
+    border-radius: 6px;
+    background-color: var(--pbs-trust-red);
+    color: #ffffff;
+    font-size: 0.82rem;
+    font-weight: 800;
+    font-style: italic;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    box-shadow: 0 8px 28px rgba(229, 9, 32, 0.4);
+    transition: background-color 0.22s ease, transform 0.16s ease, box-shadow 0.22s ease;
+}
+
+.pbs-trust__cta::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: -100%;
+    width: 55%;
+    height: 100%;
+    background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.28) 50%,
+        transparent 100%
+    );
+    transform: skewX(-20deg);
+    transition: left 0.52s ease;
+    pointer-events: none;
+}
+
+.pbs-trust__cta:hover::after {
+    left: 155%;
+}
+
+.pbs-trust__cta:hover {
+    background-color: #c9081c;
+    transform: translateY(-2px);
+    box-shadow: 0 12px 34px rgba(229, 9, 32, 0.55);
+}
+
+.pbs-trust__cta:active {
+    transform: translateY(0) scale(0.985);
+}
+
+.pbs-trust__cta-arrow {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pbs-trust__cta:hover .pbs-trust__cta-arrow {
+    transform: translateX(4px);
+}
+
+/* --------------------------------------------------------------------------
+   Responsive Experience
+   -------------------------------------------------------------------------- */
+@media (max-width: 1080px) {
+    .pbs-trust__grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1.15rem;
+    }
+
+    .pbs-trust__arc-wrap {
+        display: none;
+    }
+
+    .pbs-trust__cta-row {
+        margin-top: 2.5rem;
+    }
+}
+
+@media (max-width: 768px) {
+    .pbs-trust {
+        padding: 4rem 0 3.5rem;
+    }
+
+    .pbs-trust__container {
+        padding: 0 1.25rem;
+    }
+
+    .pbs-trust__header {
+        margin-bottom: 2.75rem;
+    }
+
+    .pbs-trust__pillars-wrap {
+        padding-left: 1.5rem;
+    }
+
+    .pbs-trust__vpath {
+        display: block;
+        position: absolute;
+        left: 0;
+        top: 20px;
+        bottom: 20px;
+        width: 12px;
+        height: calc(100% - 40px);
+    }
+
+    .pbs-trust__vpath-base {
+        stroke: var(--pbs-trust-red-dim);
+        stroke-width: 2;
+    }
+
+    .pbs-trust__vpath-active {
+        stroke: var(--pbs-trust-red);
+        stroke-width: 2.5;
+    }
+
+    .pbs-trust__grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+
+    .pbs-pillar {
+        padding-top: 0;
+    }
+
+    .pbs-pillar__badge-wrap {
+        position: static;
+        transform: none;
+        margin-bottom: -10px;
+        margin-left: 1rem;
+        display: inline-block;
+    }
+
+    .pbs-pillar__inner {
+        min-height: 0;
+        padding: 1.35rem 1.25rem 1.15rem;
+        flex-direction: row;
+        justify-content: flex-start;
+        text-align: left;
+        gap: 1rem;
+    }
+
+    .pbs-pillar__icon-ring {
+        width: 50px;
+        height: 50px;
+        margin-bottom: 0;
+        flex-shrink: 0;
+    }
+
+    .pbs-pillar__icon-ring svg,
+    .pbs-pillar__icon-ring img {
+        width: 28px;
+        height: 28px;
+    }
+
+    .pbs-pillar__title {
+        margin-bottom: 0;
+        font-size: 0.82rem;
+    }
+
+    .pbs-pillar__dash {
+        display: none;
+    }
+
+    .pbs-trust__cta-row {
+        margin-top: 2rem;
+    }
+
+    .pbs-trust__cta-slashes {
+        display: none;
+    }
+
+    .pbs-trust__cta {
+        width: 100%;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Reduced Motion Fallback
+   -------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+    .pbs-trust__bg-img,
+    .pbs-trust__title-line,
+    .pbs-trust__eyebrow,
+    .pbs-trust__eyebrow-line,
+    .pbs-pillar,
+    .pbs-pillar__inner,
+    .pbs-pillar__edge,
+    .pbs-pillar__icon-ring,
+    .pbs-trust__cta-row,
+    .pbs-trust__cta,
+    .pbs-trust__cta::after,
+    .pbs-trust__cta-arrow {
+        transition: none !important;
+        animation: none !important;
+        transform: none !important;
+        opacity: 1 !important;
+        clip-path: none !important;
+    }
+
+    .pbs-pillar__badge {
+        background-color: var(--pbs-trust-red);
+        border-color: var(--pbs-trust-red);
+        color: #ffffff;
+    }
+
+    .pbs-trust__arc-node {
+        fill: var(--pbs-trust-red);
+        stroke: #ff8a95;
+    }
+}

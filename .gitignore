@@ -1,0 +1,17 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Live Database & Runtime Storage (never overwrite production data)
+storage/*.sqlite
+storage/*.sqlite-*
+storage/*.db
+storage/*.log
+
+# Archives & OS files
+*.zip
+.DS_Store
+Thumbs.db
+vendor/
+node_modules/

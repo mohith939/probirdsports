@@ -1,0 +1,259 @@
+/* ==========================================================================
+   ProBird Sports - FAQ Section Styles
+   ========================================================================== */
+
+.pbs-faq {
+    --pbs-faq-bg: #000000;
+    --pbs-faq-red: #E50919;
+    --pbs-faq-card: rgba(12, 12, 15, 0.9);
+    --pbs-faq-border: rgba(255, 255, 255, 0.09);
+
+    position: relative;
+    background-color: var(--pbs-faq-bg);
+    background-image: url('../../section7bg.png');
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    color: #ffffff;
+    padding: 5.5rem 0;
+    overflow: hidden;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.pbs-faq::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+        radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.62) 0%, rgba(0, 0, 0, 0.88) 72%),
+        linear-gradient(180deg, #000000 0%, rgba(0, 0, 0, 0.35) 20%, rgba(0, 0, 0, 0.35) 80%, #000000 100%);
+    z-index: 1;
+    pointer-events: none;
+}
+
+.pbs-faq__container {
+    position: relative;
+    z-index: 2;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 0 1.5rem;
+}
+
+/* Header */
+.pbs-faq__header {
+    text-align: center;
+    margin-bottom: 2.75rem;
+}
+
+.pbs-faq__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.36rem 0.9rem;
+    border-radius: 4px;
+    border: 1px solid rgba(229, 9, 25, 0.42);
+    background-color: rgba(229, 9, 25, 0.1);
+    color: var(--pbs-faq-red);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    margin-bottom: 1.1rem;
+}
+
+.pbs-faq__badge svg {
+    width: 13px;
+    height: 13px;
+    flex-shrink: 0;
+}
+
+.pbs-faq__title {
+    font-size: clamp(2rem, 3.8vw, 2.85rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    text-transform: uppercase;
+    color: #ffffff;
+    margin-bottom: 0.75rem;
+}
+
+.pbs-faq__title span {
+    color: var(--pbs-faq-red);
+}
+
+.pbs-faq__subtitle {
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    color: #a1a1aa;
+    max-width: 600px;
+    margin: 0 auto;
+}
+
+/* Accordion List */
+.pbs-faq__list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.pbs-faq__item {
+    background-color: var(--pbs-faq-card);
+    border: 1px solid var(--pbs-faq-border);
+    border-radius: 10px;
+    backdrop-filter: blur(8px);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.pbs-faq__item:hover {
+    border-color: rgba(229, 9, 25, 0.38);
+}
+
+.pbs-faq__item.is-open {
+    border-color: rgba(229, 9, 25, 0.5);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+
+.pbs-faq__question-wrap {
+    margin: 0;
+}
+
+.pbs-faq__trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    padding: 1.15rem 1.4rem;
+    background: transparent;
+    border: none;
+    color: #f4f4f5;
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.2s ease;
+}
+
+.pbs-faq__trigger:hover {
+    color: var(--pbs-faq-red);
+}
+
+.pbs-faq__item.is-open .pbs-faq__trigger {
+    color: #ffffff;
+}
+
+.pbs-faq__chevron {
+    width: 17px;
+    height: 17px;
+    color: #a1a1aa;
+    flex-shrink: 0;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s ease;
+}
+
+.pbs-faq__item.is-open .pbs-faq__chevron {
+    transform: rotate(180deg);
+    color: var(--pbs-faq-red);
+}
+
+/* Smooth Grid-Row Accordion Transition */
+.pbs-faq__answer-wrap {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pbs-faq__item.is-open .pbs-faq__answer-wrap {
+    grid-template-rows: 1fr;
+}
+
+.pbs-faq__answer-inner {
+    overflow: hidden;
+}
+
+.pbs-faq__answer {
+    padding: 0 1.4rem 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: #a1a1aa;
+}
+
+/* Bottom Support Box */
+.pbs-faq__support {
+    margin-top: 2rem;
+    padding: 2rem 1.75rem;
+    border-radius: 12px;
+    background-color: var(--pbs-faq-card);
+    border: 1px solid var(--pbs-faq-border);
+    text-align: center;
+    backdrop-filter: blur(8px);
+}
+
+.pbs-faq__support-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 0.5rem;
+}
+
+.pbs-faq__support-desc {
+    font-size: 0.84rem;
+    line-height: 1.55;
+    color: #a1a1aa;
+    max-width: 480px;
+    margin: 0 auto 1.35rem;
+}
+
+.pbs-faq__support-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.55rem;
+    padding: 0.72rem 1.4rem;
+    border-radius: 6px;
+    background-color: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+
+.pbs-faq__support-btn:hover {
+    background-color: var(--pbs-faq-red);
+    border-color: var(--pbs-faq-red);
+    transform: translateY(-1px);
+}
+
+.pbs-faq__support-btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+    .pbs-faq {
+        padding: 4rem 0;
+    }
+
+    .pbs-faq__trigger {
+        padding: 1rem 1.15rem;
+        font-size: 0.9rem;
+    }
+
+    .pbs-faq__answer {
+        padding: 0 1.15rem 1.1rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pbs-faq__answer-wrap,
+    .pbs-faq__chevron,
+    .pbs-faq__support-btn {
+        transition: none !important;
+    }
+}

@@ -1,0 +1,33 @@
+/**
+ * ProBird Sports - Unified Landing Page Section Reveal Animations
+ * Matches the cinematic cubic-bezier(0.22, 1, 0.36, 1) entrance motion
+ * used in why-probird and who-we-serve across all landing page sections.
+ */
+
+html.pbs-reveal-ready .pbs-reveal-item {
+    opacity: 0;
+    transform: translateY(24px);
+    transition:
+        opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: var(--pbs-reveal-delay, 0ms);
+    will-change: opacity, transform;
+}
+
+html.pbs-reveal-ready .pbs-reveal-item.is-revealed {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+html.pbs-reveal-ready .pbs-reveal-item.is-reveal-settled {
+    transition-delay: 0ms;
+    will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html.pbs-reveal-ready .pbs-reveal-item {
+        opacity: 1 !important;
+        transform: none !important;
+        transition: none !important;
+    }
+}
