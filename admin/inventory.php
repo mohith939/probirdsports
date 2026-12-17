@@ -198,15 +198,19 @@ $activeProductDetails = $selectedProductId ? InventoryService::getProductInvento
                         <select name="category" onchange="document.getElementById('inventoryFilterForm').submit()" style="width: 100%; padding: 8px 12px; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 8px; font-size: 13px; color: #D4D4D8; background: #0A0A0D; outline: none;">
                             <option value="">Category: All Categories</option>
                             <option value="cat_wellness" <?= ($category === 'cat_wellness') ? 'selected' : '' ?>>Daily Wellness</option>
-                            <option value="cat_protein" <?= ($category === 'cat_protein') ? 'selected' : '' ?>>Botanical Powders</option>
-                            <option value="cat_lifestyle" <?= ($category === 'cat_lifestyle') ? 'selected' : '' ?>>Retail Cases</option>
+                            <?php
+                            $invCategories = \Nutronyx\Services\ProductService::getCategories();
+                            foreach ($invCategories as $invCat):
+                            ?>
+                                <option value="<?= htmlspecialchars($invCat['id']) ?>" <?= ($category === $invCat['id']) ? 'selected' : '' ?>><?= htmlspecialchars($invCat['name']) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
 
-                    <!-- More Filters / Export Button -->
-                    <a href="inventory.php?export=csv" class="btn-bulk-item" style="padding: 8px 14px; font-size: 13px;">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
-                        <span>More Filters</span>
+                    <!-- Export CSV Button -->
+                    <a href="inventory.php?export=csv" class="btn-bulk-item" style="padding: 8px 14px; font-size: 13px; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                        <span>Export CSV</span>
                     </a>
 
                     <?php if ($search || $category || $tab !== 'all'): ?>
