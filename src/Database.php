@@ -14,7 +14,7 @@ use PDOException;
 class Database
 {
     private static ?PDO $instance = null;
-    private static string $dbFile = __DIR__ . '/../storage/nutronyx_commerce.sqlite';
+    private static string $dbFile = __DIR__ . '/../storage/probirdsports.sqlite';
 
     public static function getConnection(): PDO
     {
