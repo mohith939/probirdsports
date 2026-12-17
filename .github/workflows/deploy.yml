@@ -21,13 +21,24 @@ jobs:
       - name: PHP Syntax Check
         run: find . -name "*.php" -not -path "./vendor/*" -print0 | xargs -0 -n1 php -l
 
+      - name: Normalize FTP server-dir
+        id: ftp_dir
+        run: |
+          DIR="${{ secrets.FTP_SERVER_DIR }}"
+          if [ -z "$DIR" ]; then DIR="./"; fi
+          case "$DIR" in
+            */) ;;
+            *) DIR="${DIR}/" ;;
+          esac
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
       - name: Deploy via FTP/FTPS (Preserving Live Database)
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
           server: ${{ secrets.FTP_SERVER }}
           username: ${{ secrets.FTP_USERNAME }}
           password: ${{ secrets.FTP_PASSWORD }}
-          server-dir: ${{ secrets.FTP_SERVER_DIR || './public_html/' }}
+          server-dir: ${{ steps.ftp_dir.outputs.dir }}
           exclude: |
             **/.git*
             **/.git*/**
