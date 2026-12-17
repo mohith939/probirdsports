@@ -224,7 +224,7 @@ $sampleOrder = $sampleOrderStmt ? $sampleOrderStmt->fetch() : [];
 
 $customerName = !empty($sampleOrder['shipping_name']) ? $sampleOrder['shipping_name'] : (!empty($sampleOrder['customer_name']) ? $sampleOrder['customer_name'] : 'Ravi Kumar');
 $customerEmail = !empty($sampleOrder['shipping_email']) ? $sampleOrder['shipping_email'] : (!empty($sampleOrder['customer_email']) ? $sampleOrder['customer_email'] : 'ravi.kumar@gmail.com');
-$customerPhone = !empty($sampleOrder['shipping_phone']) ? $sampleOrder['shipping_phone'] : (!empty($sampleOrder['customer_phone']) ? $sampleOrder['customer_phone'] : '+91 98765 43210');
+$customerPhone = !empty($sampleOrder['shipping_phone']) ? $sampleOrder['shipping_phone'] : (!empty($sampleOrder['customer_phone']) ? $sampleOrder['customer_phone'] : '+91 92968 10932');
 $shippingAddr = trim(($sampleOrder['shipping_address_line1'] ?? '') . ' ' . ($sampleOrder['shipping_city'] ?? '') . ' ' . ($sampleOrder['shipping_state'] ?? '') . ' ' . ($sampleOrder['shipping_postal_code'] ?? ''));
 if (empty($shippingAddr)) {
     $shippingAddr = 'D.No. 12-4-56, Lakshmi Nagar, Rajahmundry, Andhra Pradesh - 533101';
@@ -244,8 +244,8 @@ $invoicePresets = [
         'bg_style' => 'classic'
     ],
     'botanical_luxury' => [
-        'name' => 'Botanical Signature',
-        'desc' => 'A premium, nature-inspired invoice with a signature look.',
+        'name' => 'ProBird Signature',
+        'desc' => 'A premium, crimson-accented invoice with ProBird Sports styling.',
         'modified' => 'Nov 8, 2026',
         'color' => '#E50919',
         'bg_style' => 'botanical'
@@ -505,8 +505,8 @@ $receiptPresets = [
 
         .template-preset-card.selected {
             border-color: #22C55E;
-            box-shadow: 0 0 0 1.5px #22C55E, 0 4px 14px rgba(16, 185, 129, 0.1);
-            background: #FCFDFD;
+            box-shadow: 0 0 0 1.5px #22C55E, 0 4px 14px rgba(16, 185, 129, 0.14);
+            background: rgba(34, 197, 94, 0.08);
         }
 
         .preset-radio-indicator {
@@ -952,7 +952,7 @@ $receiptPresets = [
                                             <div class="thumb-botanical-header"></div>
                                         <?php endif; ?>
                                         <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 0.5px solid rgba(255, 255, 255, 0.11); padding-bottom: 3px; margin-top: <?= ($key==='botanical_luxury') ? '14px' : '0' ?>;">
-                                            <strong style="color: <?= $p['color'] ?>; font-size: 6.5px;">NUX</strong>
+                                            <strong style="color: <?= $p['color'] ?>; font-size: 6.5px;">PBS</strong>
                                             <span style="color: #A1A1AA; font-size: 5px;"><?= $hasGst ? 'TAX INV' : 'INVOICE' ?></span>
                                         </div>
                                         <div style="background: #08080A; padding: 3px; border-radius: 2px; margin: 4px 0;">
@@ -963,7 +963,7 @@ $receiptPresets = [
                                             <span># ITEM &bull; QTY &bull; AMT</span>
                                         </div>
                                         <div style="font-size: 5px; color: #D4D4D8; padding: 2px 0;">
-                                            <div>ABC+ Blend ... ₹1,498</div>
+                                            <div>Cricket Bat ... ₹1,498</div>
                                             <div>Moringa ... ₹299</div>
                                         </div>
                                         <div style="border-top: 0.5px solid rgba(255, 255, 255, 0.11); padding-top: 2px; text-align: right; font-weight: 700; color: <?= $p['color'] ?>; font-size: 6px;">
@@ -1105,7 +1105,7 @@ $receiptPresets = [
                                     <div style="font-size: 9px; color: #A1A1AA; max-width: 250px;">Statutory Declaration: All particulars true &amp; correct.</div>
                                     <div style="text-align: right; width: 140px;">
                                         <?php if (!empty($signatureUrl)): ?>
-                                            <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" style="max-height: 36px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
+                                            <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 36px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                                         <?php endif; ?>
                                         <div style="height: 24px; border-bottom: 1px solid #FFFFFF; margin-bottom: 3px;"></div>
                                         <strong style="color: #FFFFFF; font-size: 10px;"><?= htmlspecialchars($invTpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
@@ -1191,7 +1191,7 @@ $receiptPresets = [
                                     </div>
                                     <div style="text-align: right; width: 140px;">
                                         <?php if (!empty($signatureUrl)): ?>
-                                            <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" style="max-height: 38px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
+                                            <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 38px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                                         <?php endif; ?>
                                         <div style="height: 24px; border-bottom: 1px dashed #E50919; margin-bottom: 3px;"></div>
                                         <strong style="color: #FFFFFF; font-size: 10px;"><?= htmlspecialchars($invTpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
@@ -1271,7 +1271,7 @@ $receiptPresets = [
                                     <div style="font-size: 9px; color: #A1A1AA;">Payment: Prepaid UPI &bull; Order Ref: ord_1049</div>
                                     <div style="text-align: right; width: 130px;">
                                         <?php if (!empty($signatureUrl)): ?>
-                                            <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" style="max-height: 36px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
+                                            <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 36px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                                         <?php endif; ?>
                                         <div style="height: 22px; border-bottom: 1px solid rgba(255, 255, 255, 0.11); margin-bottom: 3px;"></div>
                                         <strong style="color: #FFFFFF; font-size: 9.5px;"><?= htmlspecialchars($invTpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
@@ -1287,7 +1287,7 @@ $receiptPresets = [
                                                 <?= htmlspecialchars(!empty($invTpl['brand_name']) ? $invTpl['brand_name'] : 'ProBird Sports®') ?>
                                             </strong>
                                         </div>
-                                        <div style="font-size: 9.5px; color: #A1A1AA; margin-top: 2px;">Premium Natural Nutrition</div>
+                                        <div style="font-size: 9.5px; color: #A1A1AA; margin-top: 2px;">Pro-Grade Sports Equipment</div>
                                         <?php if ($hasGst && !empty($invTpl['tax_id'])): ?>
                                             <div style="font-size: 9.5px; font-weight: 600; color: #FF5C6A; margin-top: 2px;"><?= htmlspecialchars($invTpl['tax_id']) ?></div>
                                         <?php endif; ?>
@@ -1301,7 +1301,7 @@ $receiptPresets = [
                                     </div>
                                 </div>
 
-                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; font-size: 10.5px; background: #F8FAF9; padding: 10px 12px; border-radius: 6px; border: 1px solid #D8DFDB;">
+                                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; font-size: 10.5px; background: #141418; padding: 10px 12px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.1);">
                                     <div>
                                         <div style="font-size: 9px; font-weight: 700; color: #FF5C6A; text-transform: uppercase;">Bill To</div>
                                         <div style="font-weight: 700; color: #FFFFFF;"><?= htmlspecialchars($customerName) ?></div>
@@ -1355,7 +1355,7 @@ $receiptPresets = [
                                     <div style="font-size: 9.5px; color: #A1A1AA;">Thank you for your purchase! &bull; support@probirdsports.com</div>
                                     <div style="text-align: right; width: 140px;">
                                         <?php if (!empty($signatureUrl)): ?>
-                                            <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" style="max-height: 38px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
+                                            <img src="../<?= htmlspecialchars($signatureUrl) ?>" alt="Signature" onerror="this.style.display='none';" style="max-height: 38px; max-width: 120px; object-fit: contain; margin-bottom: -6px; display: block; margin-left: auto;">
                                         <?php endif; ?>
                                         <div style="height: 24px; border-bottom: 1px dashed #FFFFFF; margin-bottom: 3px;"></div>
                                         <strong style="color: #FFFFFF; font-size: 10px;"><?= htmlspecialchars($invTpl['signatory_name'] ?? 'Authorized Signatory') ?></strong>
@@ -1484,7 +1484,7 @@ $receiptPresets = [
                                 <div style="font-size: 9.5px; text-align: left; font-family: monospace;">Cust: <?= htmlspecialchars(substr($customerName, 0, 14)) ?></div>
                                 <div style="border-top: 1px dashed #000; margin: 6px 0;"></div>
                                 <div style="font-size: 9.5px; text-align: left; font-family: monospace;">
-                                    <div style="display: flex; justify-content: space-between;"><span>2x ABC+ Blend</span><span>₹1,498</span></div>
+                                    <div style="display: flex; justify-content: space-between;"><span>2x Cricket Bat</span><span>₹1,498</span></div>
                                     <div style="display: flex; justify-content: space-between;"><span>1x Match Football</span><span>₹299</span></div>
                                 </div>
                                 <div style="border-top: 1px dashed #000; margin: 6px 0;"></div>
@@ -1529,7 +1529,7 @@ $receiptPresets = [
                                 <?php if ($hasGst && !empty($recTpl['tax_id'])): ?>
                                     <div style="font-size: 10px; font-weight: 700; color: #FF5C6A; margin-top: 2px;"><?= htmlspecialchars($recTpl['tax_id']) ?></div>
                                 <?php endif; ?>
-                                <div style="background: #F8FAF9; padding: 8px; border-radius: 4px; margin: 10px 0; font-size: 10.5px; text-align: left; display: flex; justify-content: space-between;">
+                                <div style="background: #141418; border: 1px solid rgba(255, 255, 255, 0.1); padding: 8px; border-radius: 4px; margin: 10px 0; font-size: 10.5px; text-align: left; display: flex; justify-content: space-between;">
                                     <div><div>Slip: <strong>REC-2026-0084</strong></div><div>Date: <?= date('d M Y') ?></div></div>
                                     <div style="text-align: right;"><div>Cust: <strong><?= htmlspecialchars($customerName) ?></strong></div><div>Ref: ord_1049</div></div>
                                 </div>
@@ -1574,7 +1574,7 @@ $receiptPresets = [
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td style="text-align: left; padding: 4px 0;">ABC+ Health Blend</td>
+                                            <td style="text-align: left; padding: 4px 0;">English Willow Cricket Bat</td>
                                             <td style="text-align: center;">2</td>
                                             <td style="text-align: right;">1,498.00</td>
                                         </tr>
@@ -1635,7 +1635,7 @@ $receiptPresets = [
                         </div>
 
                         <!-- GST Configuration (Optional Support) -->
-                        <div style="background: #F8FAF9; border: 1.5px solid #E2EBE5; border-radius: 12px; padding: 18px; margin-bottom: 20px;">
+                        <div style="background: #141418; border: 1.5px solid rgba(255, 255, 255, 0.12); border-radius: 12px; padding: 18px; margin-bottom: 20px;">
                             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
                                 <div>
                                     <div style="font-size: 13.5px; font-weight: 700; color: #FFFFFF;">Goods &amp; Services Tax (GST) Status</div>
@@ -2014,7 +2014,7 @@ $receiptPresets = [
                             </div>
                             <div style="font-size: 10px; color: #D4D4D8; margin-bottom: 12px;">
                                 <div style="display: flex; justify-content: space-between; padding: 2px 0;">
-                                    <span>ABC+ Health Blend (500g) x2</span>
+                                    <span>English Willow Cricket Bat x2</span>
                                     <span>₹1,498.00</span>
                                 </div>
                                 <div style="display: flex; justify-content: space-between; padding: 2px 0;">
